@@ -1,0 +1,828 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#173b63">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="NEXMEDA">
+    <title>NEXMEDA | Sistem Rekam Medis Elektronik</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="icon.svg">
+    <link rel="stylesheet" href="style.css?v=20261201-dashboard-icons">
+</head>
+<body>
+
+    <section class="login-screen" id="login-screen">
+        <div class="login-shell">
+            <p class="login-page-title">Selamat datang di NEXMEDA</p>
+            <div class="login-card">
+                <section class="login-art" aria-label="Tentang NEXMEDA">
+                    <div class="login-art-brand">
+                        <img class="login-art-logo" src="logo-nexmeda.png" alt="Logo NEXMEDA — Next Generation Medical Data">
+                    </div>
+                    <div class="login-art-copy">
+                        <p>Next Generation Medical Data</p>
+                        <h2>Pelayanan kesehatan, lebih terhubung.</h2>
+                        <span>Solusi rekam medis elektronik untuk layanan yang lebih baik.</span>
+                    </div>
+                    <div class="login-leaves" aria-hidden="true">
+                        <span class="login-leaf login-leaf-one"></span>
+                        <span class="login-leaf login-leaf-two"></span>
+                        <span class="login-leaf login-leaf-three"></span>
+                        <span class="login-leaf login-leaf-four"></span>
+                        <span class="login-leaf login-leaf-five"></span>
+                        <span class="login-leaf-stem"></span>
+                    </div>
+                </section>
+                <div class="auth-panel">
+                    <div class="auth-heading">
+                        <h1>Masuk ke NEXMEDA</h1>
+                        <p class="login-intro">Gunakan email dan sandi akun untuk melanjutkan.</p>
+                    </div>
+
+                    <form id="login-form">
+                        <div class="form-group">
+                            <label for="login-email">Email</label>
+                            <input id="login-email" type="email" autocomplete="username" required placeholder="nama@email.com">
+                        </div>
+                        <div class="form-group">
+                            <label for="login-password">Sandi</label>
+                            <input id="login-password" type="password" autocomplete="current-password" required placeholder="Masukkan sandi">
+                        </div>
+                        <button type="submit" class="btn-primary login-submit">Masuk</button>
+                        <p class="login-error" id="login-error" role="alert" hidden></p>
+                        <p class="login-status" id="login-status" role="status" hidden></p>
+                        <p class="signup-prompt">Belum punya akun pasien? <button type="button" class="link-button" id="show-patient-signup">Daftar di sini</button></p>
+                    </form>
+
+                    <form id="patient-signup-form" hidden>
+                        <h2>Daftar Akun Pasien</h2>
+                        <p class="login-intro">Isi data diri untuk membuat akun dan membuka dashboard pasien.</p>
+                        <div class="form-group">
+                            <label for="signup-nama">Nama lengkap</label>
+                            <input id="signup-nama" type="text" autocomplete="name" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="signup-nik">NIK</label>
+                            <input id="signup-nik" type="text" inputmode="numeric" maxlength="16" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="signup-no-rm">No. RM (jika sudah didaftarkan petugas)</label>
+                            <input id="signup-no-rm" type="text" placeholder="Opsional">
+                        </div>
+                        <div class="form-group">
+                            <label for="signup-tanggal-lahir">Tanggal lahir</label>
+                            <input id="signup-tanggal-lahir" type="date" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="signup-jenis-kelamin">Jenis kelamin</label>
+                            <select id="signup-jenis-kelamin" required>
+                                <option value="">Pilih jenis kelamin</option>
+                                <option value="Laki-laki">Laki-laki</option>
+                                <option value="Perempuan">Perempuan</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="signup-alamat">Alamat</label>
+                            <textarea id="signup-alamat" rows="2" required></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label for="signup-email">Email</label>
+                            <input id="signup-email" type="email" autocomplete="email" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="signup-password">Buat sandi (minimal 8 karakter)</label>
+                            <input id="signup-password" type="password" autocomplete="new-password" minlength="8" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="signup-password-confirm">Ulangi sandi</label>
+                            <input id="signup-password-confirm" type="password" autocomplete="new-password" minlength="8" required>
+                        </div>
+                        <button type="submit" class="btn-primary login-submit">Daftar Akun Pasien</button>
+                        <button type="button" class="btn-secondary login-back" id="back-to-login">Kembali ke Login</button>
+                        <p class="login-error" id="signup-error" role="alert" hidden></p>
+                    </form>
+
+                    <p class="login-warning">
+                        Autentikasi dan data tersimpan di Supabase. Penggunaan untuk data kesehatan nyata tetap memerlukan peninjauan keamanan dan kepatuhan yang sesuai.
+                    </p>
+                    <p class="login-intro">Akun Petugas dan Dokter dibuat melalui Supabase Dashboard. Petunjuk skema dan penetapan peran ada di file supabase.sql.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="app-container" id="app-container" hidden>
+
+        <!-- SIDEBAR -->
+        <aside class="sidebar" id="sidebar">
+            <div class="brand">
+                <div class="brand-logo-frame">
+                    <img
+                        class="brand-logo"
+                        src="logo-nexmeda.png"
+                        alt="NEXMEDA — Next Generation Medical Data"
+                    >
+                </div>
+            </div>
+
+            <div class="menu-title">MENU UTAMA</div>
+
+            <nav>
+                <button class="nav-link active" data-page="dashboard" data-roles="pasien,dokter,petugas">
+                    <span class="nav-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3.5" y="3.5" width="7" height="7" rx="1"></rect>
+                            <rect x="13.5" y="3.5" width="7" height="7" rx="1"></rect>
+                            <rect x="3.5" y="13.5" width="7" height="7" rx="1"></rect>
+                            <rect x="13.5" y="13.5" width="7" height="7" rx="1"></rect>
+                        </svg>
+                    </span>
+                    <span class="nav-label">Dashboard</span>
+                </button>
+
+                <button class="nav-link" data-page="pasien" data-roles="pasien,dokter,petugas">
+                    <span class="nav-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="9" cy="8" r="3"></circle>
+                            <path d="M3.5 19v-1.2A4.8 4.8 0 0 1 8.3 13h1.4a4.8 4.8 0 0 1 4.8 4.8V19"></path>
+                            <path d="M16 5.3a3 3 0 0 1 0 5.4M17 13.4a4.7 4.7 0 0 1 3.5 4.5V19"></path>
+                        </svg>
+                    </span>
+                    <span class="nav-label">Data Pasien</span>
+                </button>
+
+                <button class="nav-link" data-page="pendaftaran" data-roles="petugas">
+                    <span class="nav-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="4" y="5" width="16" height="16" rx="2"></rect>
+                            <path d="M8 3.5v3M16 3.5v3M4 9.5h16M12 12.5v5M9.5 15h5"></path>
+                        </svg>
+                    </span>
+                    <span class="nav-label">Pendaftaran</span>
+                </button>
+
+                <button class="nav-link" data-page="akun-dokter" data-roles="petugas">
+                    <span class="nav-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="9" cy="7.5" r="3"></circle>
+                            <path d="M3.5 19v-1.4A4.6 4.6 0 0 1 8.1 13h1.8a4.6 4.6 0 0 1 4.6 4.6V19M18 8v6M15 11h6"></path>
+                        </svg>
+                    </span>
+                    <span class="nav-label">Akun Dokter</span>
+                </button>
+
+                <button class="nav-link" data-page="kunjungan" data-roles="pasien,dokter,petugas">
+                    <span class="nav-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="4" y="5" width="16" height="16" rx="2"></rect>
+                            <path d="M8 3.5v3M16 3.5v3M4 9.5h16M8 13h3M8 16.5h5"></path>
+                        </svg>
+                    </span>
+                    <span class="nav-label">Kunjungan</span>
+                </button>
+
+                <button class="nav-link" data-page="pemeriksaan" data-roles="pasien,dokter">
+                    <span class="nav-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M7 3.5h8l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-10A1.5 1.5 0 0 1 6 20V5a1.5 1.5 0 0 1 1-1.5Z"></path>
+                            <path d="M14.5 3.8V8H19M9 12h6M9 16h6"></path>
+                        </svg>
+                    </span>
+                    <span class="nav-label">Pemeriksaan SOAP</span>
+                </button>
+
+                <button class="nav-link" data-page="resep" data-roles="pasien,dokter">
+                    <span class="nav-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M8.2 19.2a4.2 4.2 0 0 1-5.9-5.9l7-7a4.2 4.2 0 0 1 5.9 5.9l-7 7Z"></path>
+                            <path d="m6.3 10.1 5.9 5.9M14.5 5.5l1.2-1.2a4.2 4.2 0 0 1 5.9 5.9l-1.2 1.2"></path>
+                        </svg>
+                    </span>
+                    <span class="nav-label">Resep Obat</span>
+                </button>
+
+                <button class="nav-link" data-page="laporan" data-roles="petugas">
+                    <span class="nav-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M4 20.5h16M6.5 18V11M12 18V5M17.5 18v-4"></path>
+                        </svg>
+                    </span>
+                    <span class="nav-label">Laporan</span>
+                </button>
+
+                <button class="nav-link" data-page="satusehat" data-roles="petugas">
+                    <span class="nav-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="m9.5 14.5 5-5"></path>
+                            <path d="M7.2 16.8 5.8 18.2a3.4 3.4 0 0 1-4.8-4.8l4-4a3.4 3.4 0 0 1 4.8 0M16.8 7.2l1.4-1.4a3.4 3.4 0 0 1 4.8 4.8l-4 4a3.4 3.4 0 0 1-4.8 0"></path>
+                        </svg>
+                    </span>
+                    <span class="nav-label">SATUSEHAT</span>
+                </button>
+            </nav>
+
+            <div class="sidebar-footer">
+                <small>NEXMEDA</small>
+                <p>Versi Prototype 1.0</p>
+            </div>
+        </aside>
+
+        <button class="sidebar-overlay" id="sidebar-overlay" aria-label="Tutup menu"></button>
+
+        <!-- MAIN CONTENT -->
+        <main class="main-content">
+
+            <header class="topbar">
+                <div class="topbar-title">
+                    <button class="menu-toggle" id="menu-toggle" aria-label="Buka menu" aria-expanded="false">
+                        <span></span>
+                        <span></span>
+                        <span></span>
+                    </button>
+                    <div>
+                        <h2 id="page-title">Dashboard</h2>
+                        <p>Sistem Informasi Rekam Medis Rawat Jalan Klinik</p>
+                    </div>
+                </div>
+
+                <div class="profile">
+                    <span>👤</span>
+                    <div>
+                        <strong id="profile-name">Pengguna</strong>
+                        <small id="profile-role">Demo</small>
+                    </div>
+                </div>
+                <button type="button" class="logout-btn" id="logout-btn">Keluar</button>
+            </header>
+
+            <div class="content">
+
+                <!-- DASHBOARD -->
+                <section id="dashboard" class="page active">
+                    <div class="welcome">
+                        <h2 id="dashboard-title">Selamat Datang di NEXMEDA</h2>
+                        <p id="dashboard-description">
+                            Platform terpadu untuk mendukung pencatatan,
+                            pengelolaan, dan pemantauan pelayanan rawat jalan secara efisien.
+                        </p>
+                    </div>
+
+                    <div class="stats">
+                        <div class="stat-card" id="stat-pasien">
+                            <span id="label-total-pasien">Total Pasien</span>
+                            <h2 id="total-pasien">0</h2>
+                            <small id="detail-total-pasien">Total data pasien aktif</small>
+                        </div>
+
+                        <div class="stat-card" id="stat-kunjungan">
+                            <span id="label-total-kunjungan">Total Kunjungan</span>
+                            <h2 id="total-kunjungan">0</h2>
+                            <small id="detail-total-kunjungan">Kunjungan tercatat</small>
+                        </div>
+
+                        <div class="stat-card" id="stat-pemeriksaan">
+                            <span id="label-total-pemeriksaan">Total Pemeriksaan</span>
+                            <h2 id="total-pemeriksaan">0</h2>
+                            <small id="detail-total-pemeriksaan">Pemeriksaan terdokumentasi</small>
+                        </div>
+
+                        <div class="stat-card" id="stat-resep">
+                            <span id="label-total-resep">Total Resep</span>
+                            <h2 id="total-resep">0</h2>
+                            <small id="detail-total-resep">Resep terlayani</small>
+                        </div>
+                    </div>
+
+                    <div class="panel dashboard-table-panel">
+                        <div class="table-header">
+                            <div>
+                                <h3>Kunjungan Terbaru</h3>
+                                <p>Ringkasan kunjungan pasien yang tercatat di sistem.</p>
+                            </div>
+                        </div>
+                        <div class="table-wrapper">
+                            <table class="dashboard-table">
+                                <thead>
+                                    <tr>
+                                        <th>No. Kunjungan</th>
+                                        <th>Nama Pasien</th>
+                                        <th>Tanggal</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tabel-dashboard-kunjungan"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="panel" id="dashboard-role-panel"></div>
+
+                    <div class="panel" id="panel-info-sistem">
+                        <h3>Informasi Sistem</h3>
+                        <p>
+                            NEXMEDA membantu tenaga kesehatan mengelola data
+                            pendaftaran pasien, kunjungan, pemeriksaan klinis,
+                            pemberian resep, dan laporan pelayanan dalam satu sistem terpadu.
+                        </p>
+                    </div>
+
+                    <div class="panel" id="panel-alur">
+                        <h3>Alur Pelayanan Pasien</h3>
+                        <div class="workflow">
+                            <div>1. Registrasi Pasien</div>
+                            <div>2. Pencatatan Kunjungan</div>
+                            <div>3. Pemeriksaan SOAP</div>
+                            <div>4. Penegakan Rencana Terapi</div>
+                            <div>5. Rekap Layanan</div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- DATA PASIEN -->
+                <section id="pasien" class="page">
+                    <div class="section-heading">
+                        <div>
+                            <h2>Data Pasien</h2>
+                            <p>Kelola identitas dan informasi dasar seluruh pasien klinik.</p>
+                        </div>
+                    </div>
+
+                    <div class="panel">
+                        <div class="table-header">
+                            <h3>Daftar Pasien</h3>
+                            <input
+                                type="text"
+                                id="cari-pasien"
+                                placeholder="Cari nama pasien..."
+                            >
+                        </div>
+
+                        <div class="table-wrapper">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>No. RM</th>
+                                        <th>Nama Pasien</th>
+                                        <th>NIK</th>
+                                        <th>Tanggal Lahir</th>
+                                        <th>Jenis Kelamin</th>
+                                        <th id="aksi-heading-pasien">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tabel-pasien"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- PENDAFTARAN -->
+                <section id="pendaftaran" class="page">
+                    <div class="section-heading">
+                        <div>
+                            <h2>Pendaftaran Pasien</h2>
+                            <p>Lengkapi identitas pasien untuk membuat nomor rekam medis baru.</p>
+                        </div>
+                    </div>
+
+                    <div class="panel" id="panel-form-pasien">
+                        <form id="form-pasien">
+                            <div class="form-grid">
+
+                                <div class="form-group">
+                                    <label>Nama Lengkap</label>
+                                    <input
+                                        type="text"
+                                        id="nama"
+                                        required
+                                        placeholder="Masukkan nama pasien"
+                                    >
+                                </div>
+
+                                <div class="form-group">
+                                    <label>NIK</label>
+                                    <input
+                                        type="text"
+                                        id="nik"
+                                        maxlength="16"
+                                        required
+                                        placeholder="16 digit NIK"
+                                    >
+                                </div>
+
+                                <div class="form-group">
+                                    <label>Tanggal Lahir</label>
+                                    <input
+                                        type="date"
+                                        id="tanggal-lahir"
+                                        required
+                                    >
+                                </div>
+
+                                <div class="form-group">
+                                    <label>Jenis Kelamin</label>
+                                    <select id="jenis-kelamin" required>
+                                        <option value="">Pilih jenis kelamin</option>
+                                        <option value="Laki-laki">Laki-laki</option>
+                                        <option value="Perempuan">Perempuan</option>
+                                    </select>
+                                </div>
+
+                                <div class="form-group full">
+                                    <label>Alamat</label>
+                                    <textarea
+                                        id="alamat"
+                                        rows="3"
+                                        required
+                                        placeholder="Masukkan alamat pasien"
+                                    ></textarea>
+                                </div>
+
+                            </div>
+
+                            <button type="submit" class="btn-primary" id="submit-pasien">
+                                Simpan Data Pasien
+                            </button>
+                            <button type="button" class="btn-secondary" id="batal-edit-pasien" hidden>
+                                Batal Edit
+                            </button>
+                        </form>
+                    </div>
+                </section>
+
+                <!-- AKUN DOKTER -->
+                <section id="akun-dokter" class="page">
+                    <div class="section-heading">
+                        <div>
+                            <h2>Akun Dokter</h2>
+                            <p>Buat akun melalui Supabase Authentication, lalu tetapkan peran dokter melalui SQL Editor. Lihat petunjuk di file supabase.sql.</p>
+                        </div>
+                    </div>
+
+                    <div class="panel">
+                        <p>Akun dokter hanya dapat dibuat dan diberi peran oleh pengelola proyek Supabase.</p>
+                    </div>
+
+                    <div class="panel">
+                        <h3>Akun Dokter Terdaftar</h3>
+                        <div class="table-wrapper">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Nama</th>
+                                        <th>Email</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tabel-akun-dokter"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- KUNJUNGAN -->
+                <section id="kunjungan" class="page">
+                    <div class="section-heading">
+                        <div>
+                            <h2>Data Kunjungan</h2>
+                            <p>Dokumentasikan kunjungan pasien dan pantau status pelayanannya.</p>
+                        </div>
+                    </div>
+
+                    <div class="panel" id="panel-form-kunjungan">
+                        <h3>Registrasi Kunjungan Baru</h3>
+
+                        <form id="form-kunjungan">
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label>Pilih Pasien</label>
+                                    <select id="pasien-kunjungan" required>
+                                        <option value="">Pilih pasien</option>
+                                    </select>
+                                </div>
+
+                                <div class="form-group">
+                                    <label>Tanggal Kunjungan</label>
+                                    <input
+                                        type="date"
+                                        id="tanggal-kunjungan"
+                                        required
+                                    >
+                                </div>
+                            </div>
+
+                            <button type="submit" class="btn-primary" id="submit-kunjungan">
+                                Simpan Kunjungan
+                            </button>
+                            <button type="button" class="btn-secondary" id="batal-edit-kunjungan" hidden>
+                                Batal Edit
+                            </button>
+                        </form>
+                    </div>
+
+                    <div class="panel">
+                        <h3>Riwayat Kunjungan Pasien</h3>
+                        <div class="table-wrapper">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>No. Kunjungan</th>
+                                        <th>Nama Pasien</th>
+                                        <th>Tanggal</th>
+                                        <th>Status</th>
+                                        <th id="aksi-heading-kunjungan">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tabel-kunjungan"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- PEMERIKSAAN SOAP -->
+                <section id="pemeriksaan" class="page">
+                    <div class="section-heading">
+                        <div>
+                            <h2>Pemeriksaan SOAP</h2>
+                            <p>Catat keluhan, temuan klinis, diagnosis, dan rencana tindakan secara terstruktur.</p>
+                        </div>
+                    </div>
+
+                    <div class="panel" id="panel-form-soap">
+                        <form id="form-soap">
+
+                            <div class="form-group">
+                                <label>Pilih Pasien</label>
+                                <select id="pasien-soap" required>
+                                    <option value="">Pilih pasien</option>
+                                </select>
+                            </div>
+
+                            <div class="form-group">
+                                <label>S - Subjective (Keluhan Pasien)</label>
+                                <textarea
+                                    id="subjective"
+                                    rows="3"
+                                    required
+                                    placeholder="Contoh: Nyeri kepala sejak dua hari lalu..."
+                                ></textarea>
+                            </div>
+
+                            <div class="form-group">
+                                <label>O - Objective (Hasil Pemeriksaan)</label>
+                                <textarea
+                                    id="objective"
+                                    rows="3"
+                                    required
+                                    placeholder="Contoh: Tekanan darah, suhu, atau temuan fisik..."
+                                ></textarea>
+                            </div>
+
+                            <div class="form-group">
+                                <label>A - Assessment (Diagnosis)</label>
+                                <textarea
+                                    id="assessment"
+                                    rows="3"
+                                    required
+                                    placeholder="Tuliskan diagnosis atau impresi klinis..."
+                                ></textarea>
+                            </div>
+
+                            <div class="form-group">
+                                <label>P - Plan (Rencana Tindakan)</label>
+                                <textarea
+                                    id="plan"
+                                    rows="3"
+                                    required
+                                    placeholder="Tuliskan terapi, edukasi, atau tindak lanjut..."
+                                ></textarea>
+                            </div>
+
+                            <button type="submit" class="btn-primary" id="submit-soap">
+                                Simpan Pemeriksaan
+                            </button>
+                            <button type="button" class="btn-secondary" id="batal-edit-soap" hidden>
+                                Batal Edit
+                            </button>
+                        </form>
+                    </div>
+
+                    <div class="panel">
+                        <h3>Riwayat Pemeriksaan</h3>
+                        <div class="table-wrapper">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Pasien</th>
+                                        <th>Keluhan</th>
+                                        <th>Diagnosis</th>
+                                        <th>Rencana</th>
+                                        <th id="aksi-heading-soap">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tabel-soap"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- RESEP -->
+                <section id="resep" class="page">
+                    <div class="section-heading">
+                        <div>
+                            <h2>Resep Obat</h2>
+                            <p>Kelola rincian obat, dosis, dan jumlah yang diresepkan kepada pasien.</p>
+                        </div>
+                    </div>
+
+                    <div class="panel" id="panel-form-resep">
+                        <form id="form-resep">
+                            <div class="form-grid">
+
+                                <div class="form-group">
+                                    <label>Pilih Pasien</label>
+                                    <select id="pasien-resep" required>
+                                        <option value="">Pilih pasien</option>
+                                    </select>
+                                </div>
+
+                                <div class="form-group">
+                                    <label>Nama Obat</label>
+                                    <input
+                                        type="text"
+                                        id="nama-obat"
+                                        required
+                                        placeholder="Masukkan nama obat"
+                                    >
+                                </div>
+
+                                <div class="form-group">
+                                    <label>Dosis</label>
+                                    <input
+                                        type="text"
+                                        id="dosis"
+                                        required
+                                        placeholder="Contoh: sesuai resep dokter"
+                                    >
+                                </div>
+
+                                <div class="form-group">
+                                    <label>Jumlah</label>
+                                    <input
+                                        type="number"
+                                        id="jumlah-obat"
+                                        min="1"
+                                        required
+                                        placeholder="Jumlah obat"
+                                    >
+                                </div>
+
+                            </div>
+
+                            <button type="submit" class="btn-primary" id="submit-resep">
+                                Simpan Resep
+                            </button>
+                            <button type="button" class="btn-secondary" id="batal-edit-resep" hidden>
+                                Batal Edit
+                            </button>
+                        </form>
+                    </div>
+
+                    <div class="panel">
+                        <h3>Daftar Resep</h3>
+                        <div class="table-wrapper">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Pasien</th>
+                                        <th>Nama Obat</th>
+                                        <th>Dosis</th>
+                                        <th>Jumlah</th>
+                                        <th id="aksi-heading-resep">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tabel-resep"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- LAPORAN -->
+                <section id="laporan" class="page">
+                    <div class="section-heading">
+                        <div>
+                            <h2>Laporan Pelayanan</h2>
+                            <p>Rekapitulasi indikator dan status pelayanan berdasarkan data yang tersimpan.</p>
+                        </div>
+                    </div>
+
+                    <div class="report-actions">
+                        <span>Siap dicetak atau disimpan sebagai PDF</span>
+                        <button class="btn-primary" id="cetak-laporan" type="button">
+                            Cetak / Simpan PDF
+                        </button>
+                    </div>
+
+                    <article class="report-sheet" aria-labelledby="report-title">
+                        <header class="report-header">
+                            <div class="report-identity">
+                                <img src="logo-nexmeda.png" alt="Logo NEXMEDA">
+                                <div>
+                                    <p class="report-kicker">REKAM MEDIS ELEKTRONIK</p>
+                                    <h3 id="report-title">Laporan Ringkasan Pelayanan</h3>
+                                    <p>Rekapitulasi data pelayanan NEXMEDA</p>
+                                </div>
+                            </div>
+                            <div class="report-meta">
+                                <p><span>Cakupan data</span><strong>Seluruh periode</strong></p>
+                                <p><span>Tanggal diterbitkan</span><strong id="report-date">-</strong></p>
+                                <p><span>Disusun oleh</span><strong id="report-author">-</strong></p>
+                            </div>
+                        </header>
+
+                        <section class="report-section" aria-labelledby="report-summary-heading">
+                            <div class="report-section-heading">
+                                <div>
+                                    <h4 id="report-summary-heading">Ikhtisar indikator</h4>
+                                    <p>Jumlah data yang tercatat dalam sistem saat laporan dibuat.</p>
+                                </div>
+                            </div>
+                            <div class="report-metrics" id="isi-laporan"></div>
+                        </section>
+
+                        <section class="report-section" aria-labelledby="report-status-heading">
+                            <div class="report-section-heading">
+                                <div>
+                                    <h4 id="report-status-heading">Rincian status kunjungan</h4>
+                                    <p>Distribusi status dari seluruh kunjungan yang tercatat.</p>
+                                </div>
+                            </div>
+                            <div class="table-wrapper report-table-wrapper">
+                                <table class="report-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Status layanan</th>
+                                            <th>Jumlah kunjungan</th>
+                                            <th>Proporsi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="report-visit-status"></tbody>
+                                </table>
+                            </div>
+                        </section>
+
+                        <footer class="report-footer">
+                            <p>Catatan: laporan ini dibuat otomatis dari data yang tersimpan di aplikasi pada saat diterbitkan.</p>
+                            <p>Dokumen internal NEXMEDA. Jaga kerahasiaan informasi pelayanan.</p>
+                        </footer>
+                    </article>
+                </section>
+
+                <!-- SATUSEHAT -->
+                <section id="satusehat" class="page">
+                    <div class="section-heading">
+                        <div>
+                            <h2>Integrasi SATUSEHAT</h2>
+                            <p>Persiapan pertukaran data kesehatan lintas layanan secara terstandarisasi.</p>
+                        </div>
+                    </div>
+
+                    <div class="panel">
+                        <h3>Informasi Integrasi</h3>
+                        <p>
+                            Modul ini disiapkan sebagai sarana pengembangan
+                            pertukaran data kesehatan antara NEXMEDA dan SATUSEHAT
+                            berdasarkan standar interoperabilitas HL7 FHIR.
+                        </p>
+
+                        <div class="info-box">
+                            <strong>Resource FHIR yang direncanakan:</strong>
+                            <ul>
+                                <li>Patient – identitas pasien</li>
+                                <li>Encounter – data kunjungan</li>
+                                <li>Condition – diagnosis</li>
+                                <li>Observation – hasil pemeriksaan</li>
+                                <li>MedicationRequest – resep obat</li>
+                            </ul>
+                        </div>
+
+                        <p class="warning">
+                            Status: Belum terhubung ke server SATUSEHAT.
+                            Integrasi membutuhkan backend, autentikasi,
+                            dan konfigurasi API resmi.
+                        </p>
+                    </div>
+                </section>
+
+            </div>
+        </main>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase-config.js?v=20261202"></script>
+    <script src="script.js?v=20261202-supabase"></script>
+</body>
+</html>
