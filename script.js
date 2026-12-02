@@ -561,13 +561,13 @@ function tampilkanAkunDokter() {
     }
 
     if (akunDokter.length === 0) {
-        tabel.innerHTML = '<tr><td colspan="2">Belum ada akun dokter.</td></tr>';
+        tabel.innerHTML = '<tr><td colspan="2">Belum ada akun dengan peran dokter. Periksa peran profil di Supabase.</td></tr>';
         return;
     }
 
     tabel.innerHTML = akunDokter.map(item => `
         <tr>
-            <td>${escapeHTML(item.nama)}</td>
+            <td>${escapeHTML(item.nama || item.email)}</td>
             <td>${escapeHTML(item.email)}</td>
         </tr>
     `).join("");
@@ -964,10 +964,12 @@ function isiPilihanPasien() {
     });
 
     const pilihanDokter = document.getElementById("dokter-kunjungan");
-    pilihanDokter.innerHTML = '<option value="">Pilih dokter</option>';
+    pilihanDokter.innerHTML = akunDokter.length
+        ? '<option value="">Pilih dokter</option>'
+        : '<option value="">Belum ada akun berperan dokter</option>';
     akunDokter.forEach(dokter => {
         pilihanDokter.innerHTML += `
-            <option value="${escapeHTML(dokter.id)}">${escapeHTML(dokter.nama)}</option>
+            <option value="${escapeHTML(dokter.id)}">${escapeHTML(dokter.nama || dokter.email)}</option>
         `;
     });
 

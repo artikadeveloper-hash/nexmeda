@@ -1,14 +1,19 @@
-const CACHE_NAME = "nexmeda-v7";
+const CACHE_NAME = "nexmeda-v9";
 const FILES_TO_CACHE = [
     "./",
     "./index.html",
     "./style.css?v=20261201-report",
-    "./script.js?v=20261202-access-controls",
+    "./script.js?v=20261202-doctor-list",
     "./supabase-config.js?v=20261202",
     "./manifest.json",
     "./logo-nexmeda.png",
     "./icon.svg"
 ];
+const STATIC_ASSET_PATHS = new Set(
+    FILES_TO_CACHE.map(function (file) {
+        return new URL(file, self.location.href).pathname;
+    })
+);
 
 self.addEventListener("install", function (event) {
     event.waitUntil(
@@ -33,7 +38,12 @@ self.addEventListener("activate", function (event) {
 });
 
 self.addEventListener("fetch", function (event) {
-    if (event.request.method !== "GET") {
+    const requestUrl = new URL(event.request.url);
+    if (
+        event.request.method !== "GET" ||
+        requestUrl.origin !== self.location.origin ||
+        !STATIC_ASSET_PATHS.has(requestUrl.pathname)
+    ) {
         return;
     }
 
