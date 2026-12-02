@@ -54,6 +54,7 @@ const pemetaanTabel = {
             id: item.id,
             no_kunjungan: item.noKunjungan,
             pasien_id: item.pasienId,
+            dokter_id: item.dokterId || null,
             nama_pasien: item.namaPasien,
             tanggal: item.tanggal,
             status: item.status
@@ -62,6 +63,7 @@ const pemetaanTabel = {
             id: Number(item.id),
             noKunjungan: item.no_kunjungan,
             pasienId: Number(item.pasien_id),
+            dokterId: item.dokter_id,
             namaPasien: item.nama_pasien,
             tanggal: item.tanggal,
             status: item.status
@@ -72,6 +74,7 @@ const pemetaanTabel = {
         keBaris: item => ({
             id: item.id,
             pasien_id: item.pasienId,
+            kunjungan_id: item.kunjunganId || null,
             nama_pasien: item.namaPasien,
             subjective: item.subjective,
             objective: item.objective,
@@ -82,6 +85,7 @@ const pemetaanTabel = {
         dariBaris: item => ({
             id: Number(item.id),
             pasienId: Number(item.pasien_id),
+            kunjunganId: item.kunjungan_id === null ? null : Number(item.kunjungan_id),
             namaPasien: item.nama_pasien,
             subjective: item.subjective,
             objective: item.objective,
@@ -95,6 +99,7 @@ const pemetaanTabel = {
         keBaris: item => ({
             id: item.id,
             pasien_id: item.pasienId,
+            kunjungan_id: item.kunjunganId || null,
             nama_pasien: item.namaPasien,
             nama_obat: item.namaObat,
             dosis: item.dosis,
@@ -103,6 +108,7 @@ const pemetaanTabel = {
         dariBaris: item => ({
             id: Number(item.id),
             pasienId: Number(item.pasien_id),
+            kunjunganId: item.kunjungan_id === null ? null : Number(item.kunjungan_id),
             namaPasien: item.nama_pasien,
             namaObat: item.nama_obat,
             dosis: item.dosis,
@@ -172,20 +178,10 @@ function simpanData() {
                 const lama = dataLama.find(baris => baris.id === item.id);
                 return !lama || JSON.stringify(lama) !== JSON.stringify(item);
             });
-            const dihapus = dataLama
-                .filter(item => !tabel.data.some(baris => baris.id === item.id))
-                .map(item => item.id);
-
             if (berubah.length) {
                 cekHasilSupabase(await supabaseClient
                     .from(pemetaan.namaTabel)
                     .upsert(berubah.map(pemetaan.keBaris), { onConflict: "id" }));
-            }
-            if (dihapus.length) {
-                cekHasilSupabase(await supabaseClient
-                    .from(pemetaan.namaTabel)
-                    .delete()
-                    .in("id", dihapus));
             }
             snapshotData[tabel.kunci] = JSON.parse(JSON.stringify(tabel.data));
         }
@@ -239,7 +235,7 @@ async function muatDataSupabase() {
     if (sesiAktif.role === "petugas") {
         akunDokter = cekHasilSupabase(await supabaseClient
             .from("profiles")
-            .select("nama,email")
+            .select("id,nama,email")
             .eq("role", "dokter")
             .order("nama"));
     } else {
@@ -269,6 +265,10 @@ async function imporDataLokalJikaKosong() {
     };
     const jumlahLokal = Object.values(lokal).reduce((total, data) => total + data.length, 0);
     if (!jumlahLokal) {
+        return;
+    }
+    if (lokal.pemeriksaan.length || lokal.resep.length) {
+        alert("Impor otomatis oleh petugas tidak mencakup data SOAP atau resep. Minta administrator mengimpor data klinis dan menghubungkannya ke kunjungan yang benar.");
         return;
     }
 
@@ -758,24 +758,18 @@ function kolomAksi(id, jenis) {
 
 function tombolAksi(id) {
     const idAman = escapeHTML(id);
-    return `
-        <button type="button" class="btn-row btn-edit" data-action="edit" data-id="${idAman}">Edit</button>
-        <button type="button" class="btn-row btn-delete" data-action="delete" data-id="${idAman}">Hapus</button>
-    `;
+    return `<button type="button" class="btn-row btn-edit" data-action="edit" data-id="${idAman}">Edit</button>`;
 }
 
-function pasangAksiTabel(idTabel, jenis, edit, hapus) {
+function pasangAksiTabel(idTabel, jenis, edit) {
     document.getElementById(idTabel).addEventListener("click", function (event) {
         const tombol = event.target.closest("button[data-action]");
         if (!tombol || !bolehKelola(jenis)) {
             return;
         }
 
-        const id = Number(tombol.dataset.id);
         if (tombol.dataset.action === "edit") {
-            edit(id);
-        } else if (tombol.dataset.action === "delete") {
-            hapus(id);
+            edit(Number(tombol.dataset.id));
         }
     });
 }
@@ -792,21 +786,6 @@ pasangAksiTabel("tabel-pasien", "pasien", function (id) {
     document.getElementById("alamat").value = data.alamat;
     mulaiEdit("pasien", id);
     document.getElementById("form-pasien").scrollIntoView({ behavior: "smooth" });
-}, function (id) {
-    const punyaRiwayat = kunjungan.some(item => Number(item.pasienId) === id) ||
-        pemeriksaan.some(item => Number(item.pasienId) === id) ||
-        resep.some(item => Number(item.pasienId) === id);
-
-    if (punyaRiwayat) {
-        alert("Pasien tidak dapat dihapus karena masih memiliki riwayat kunjungan, pemeriksaan, atau resep.");
-        return;
-    }
-    if (!confirm("Hapus data pasien ini? Tindakan ini tidak dapat dibatalkan.")) return;
-
-    pasien = pasien.filter(item => item.id !== id);
-    if (sedangEdit.pasien === id) batalEdit("pasien");
-    simpanData();
-    tampilkanSemuaData();
 });
 
 pasangAksiTabel("tabel-kunjungan", "kunjungan", function (id) {
@@ -815,15 +794,10 @@ pasangAksiTabel("tabel-kunjungan", "kunjungan", function (id) {
 
     bukaHalaman("kunjungan");
     document.getElementById("pasien-kunjungan").value = String(data.pasienId);
+    document.getElementById("dokter-kunjungan").value = data.dokterId || "";
     document.getElementById("tanggal-kunjungan").value = data.tanggal;
     mulaiEdit("kunjungan", id);
     document.getElementById("form-kunjungan").scrollIntoView({ behavior: "smooth" });
-}, function (id) {
-    if (!confirm("Hapus catatan kunjungan ini?")) return;
-    kunjungan = kunjungan.filter(item => item.id !== id);
-    if (sedangEdit.kunjungan === id) batalEdit("kunjungan");
-    simpanData();
-    tampilkanSemuaData();
 });
 
 pasangAksiTabel("tabel-soap", "soap", function (id) {
@@ -831,19 +805,13 @@ pasangAksiTabel("tabel-soap", "soap", function (id) {
     if (!data) return;
 
     bukaHalaman("pemeriksaan");
-    document.getElementById("pasien-soap").value = String(data.pasienId);
+    document.getElementById("kunjungan-soap").value = data.kunjunganId || "";
     document.getElementById("subjective").value = data.subjective;
     document.getElementById("objective").value = data.objective;
     document.getElementById("assessment").value = data.assessment;
     document.getElementById("plan").value = data.plan;
     mulaiEdit("soap", id);
     document.getElementById("form-soap").scrollIntoView({ behavior: "smooth" });
-}, function (id) {
-    if (!confirm("Hapus catatan pemeriksaan ini?")) return;
-    pemeriksaan = pemeriksaan.filter(item => item.id !== id);
-    if (sedangEdit.soap === id) batalEdit("soap");
-    simpanData();
-    tampilkanSemuaData();
 });
 
 pasangAksiTabel("tabel-resep", "resep", function (id) {
@@ -851,18 +819,12 @@ pasangAksiTabel("tabel-resep", "resep", function (id) {
     if (!data) return;
 
     bukaHalaman("resep");
-    document.getElementById("pasien-resep").value = String(data.pasienId);
+    document.getElementById("kunjungan-resep").value = data.kunjunganId || "";
     document.getElementById("nama-obat").value = data.namaObat;
     document.getElementById("dosis").value = data.dosis;
     document.getElementById("jumlah-obat").value = data.jumlah;
     mulaiEdit("resep", id);
     document.getElementById("form-resep").scrollIntoView({ behavior: "smooth" });
-}, function (id) {
-    if (!confirm("Hapus catatan resep ini?")) return;
-    resep = resep.filter(item => item.id !== id);
-    if (sedangEdit.resep === id) batalEdit("resep");
-    simpanData();
-    tampilkanSemuaData();
 });
 
 // =====================================
@@ -991,24 +953,35 @@ document.getElementById("cari-pasien").addEventListener("input", function() {
 // =====================================
 
 function isiPilihanPasien() {
+    const pilihanPasien = document.getElementById("pasien-kunjungan");
+    pilihanPasien.innerHTML = '<option value="">Pilih pasien</option>';
+    dataUntukSesi(pasien).forEach(p => {
+        pilihanPasien.innerHTML += `
+            <option value="${p.id}">
+                ${escapeHTML(p.noRM)} - ${escapeHTML(p.nama)}
+            </option>
+        `;
+    });
 
-    const pilihan = [
-        "pasien-kunjungan",
-        "pasien-soap",
-        "pasien-resep"
-    ];
+    const pilihanDokter = document.getElementById("dokter-kunjungan");
+    pilihanDokter.innerHTML = '<option value="">Pilih dokter</option>';
+    akunDokter.forEach(dokter => {
+        pilihanDokter.innerHTML += `
+            <option value="${escapeHTML(dokter.id)}">${escapeHTML(dokter.nama)}</option>
+        `;
+    });
 
-    pilihan.forEach(id => {
-
+    ["kunjungan-soap", "kunjungan-resep"].forEach(id => {
         const select = document.getElementById(id);
-
-        select.innerHTML = '<option value="">Pilih pasien</option>';
-
-        dataUntukSesi(pasien).forEach(p => {
-
+        select.innerHTML = '<option value="">Pilih kunjungan yang ditugaskan kepada Anda</option>';
+        dataUntukSesi(kunjungan).forEach(item => {
+            const dataPasien = pasien.find(p => p.id === Number(item.pasienId));
+            if (!dataPasien) {
+                return;
+            }
             select.innerHTML += `
-                <option value="${p.id}">
-                    ${escapeHTML(p.noRM)} - ${escapeHTML(p.nama)}
+                <option value="${item.id}">
+                    ${escapeHTML(item.noKunjungan)} - ${escapeHTML(dataPasien.nama)} (${escapeHTML(item.tanggal)})
                 </option>
             `;
         });
@@ -1031,11 +1004,16 @@ document.getElementById("form-kunjungan").addEventListener("submit", function(e)
     );
 
     const tanggal = document.getElementById("tanggal-kunjungan").value;
+    const dokterId = document.getElementById("dokter-kunjungan").value;
 
     const data = pasien.find(p => p.id === pasienId);
 
     if (!data) {
         alert("Pilih pasien terlebih dahulu untuk melanjutkan.");
+        return;
+    }
+    if (!akunDokter.some(dokter => dokter.id === dokterId)) {
+        alert("Pilih dokter yang terdaftar sebelum menyimpan kunjungan.");
         return;
     }
 
@@ -1047,6 +1025,7 @@ document.getElementById("form-kunjungan").addEventListener("submit", function(e)
             return;
         }
         dataKunjungan.pasienId = pasienId;
+        dataKunjungan.dokterId = dokterId;
         dataKunjungan.namaPasien = data.nama;
         dataKunjungan.tanggal = tanggal;
         batalEdit("kunjungan");
@@ -1057,6 +1036,7 @@ document.getElementById("form-kunjungan").addEventListener("submit", function(e)
             id: waktu,
             noKunjungan: "KJ" + String(waktu).slice(-8),
             pasienId: pasienId,
+            dokterId: dokterId,
             namaPasien: data.nama,
             tanggal: tanggal,
             status: "Terdaftar"
@@ -1083,7 +1063,7 @@ function tampilkanKunjungan() {
     if (dataTampil.length === 0) {
         tabel.innerHTML = `
             <tr>
-                <td colspan="${bolehKelola("kunjungan") ? 5 : 4}">Belum ada kunjungan yang tercatat.</td>
+                <td colspan="${bolehKelola("kunjungan") ? 6 : 5}">Belum ada kunjungan yang tercatat.</td>
             </tr>
         `;
         return;
@@ -1095,12 +1075,21 @@ function tampilkanKunjungan() {
             <tr>
                 <td>${escapeHTML(k.noKunjungan)}</td>
                 <td>${escapeHTML(k.namaPasien)}</td>
+                <td>${escapeHTML(namaDokterKunjungan(k.dokterId))}</td>
                 <td>${escapeHTML(k.tanggal)}</td>
                 <td>${escapeHTML(k.status)}</td>
                 ${kolomAksi(k.id, "kunjungan")}
             </tr>
         `;
     });
+}
+
+function namaDokterKunjungan(dokterId) {
+    if (sesiAktif.role === "dokter" && dokterId === sesiAktif.id) {
+        return sesiAktif.nama;
+    }
+    const dokter = akunDokter.find(item => item.id === dokterId);
+    return dokter ? dokter.nama : "Dokter ditugaskan";
 }
 
 // =====================================
@@ -1114,7 +1103,14 @@ document.getElementById("form-soap").addEventListener("submit", function(e) {
         return;
     }
 
-    const pasienId = Number(document.getElementById("pasien-soap").value);
+    const kunjunganId = Number(document.getElementById("kunjungan-soap").value);
+    const dataKunjungan = kunjungan.find(item => item.id === kunjunganId);
+    if (!dataKunjungan || dataKunjungan.dokterId !== sesiAktif.id) {
+        alert("Pilih kunjungan yang ditugaskan kepada akun dokter Anda.");
+        return;
+    }
+
+    const pasienId = Number(dataKunjungan.pasienId);
     const dataPasien = pasien.find(p => p.id === pasienId);
 
     if (!dataPasien) {
@@ -1123,8 +1119,10 @@ document.getElementById("form-soap").addEventListener("submit", function(e) {
     }
 
     const dataSOAP = {
+        kunjunganId: kunjunganId,
         pasienId: pasienId,
         namaPasien: dataPasien.nama,
+        tanggal: dataKunjungan.tanggal,
         subjective: document.getElementById("subjective").value.trim(),
         objective: document.getElementById("objective").value.trim(),
         assessment: document.getElementById("assessment").value.trim(),
@@ -1142,24 +1140,17 @@ document.getElementById("form-soap").addEventListener("submit", function(e) {
         batalEdit("soap");
         alert("Pemeriksaan SOAP berhasil diperbarui.");
     } else {
-        const tanggalPemeriksaan = new Date().toISOString().slice(0, 10);
         pemeriksaan.push({
             id: idBaru(pemeriksaan),
-            ...dataSOAP,
-            tanggal: tanggalPemeriksaan
+            ...dataSOAP
         });
-        const kunjunganHariIni = kunjungan.find(item =>
-            Number(item.pasienId) === pasienId &&
-            item.tanggal === tanggalPemeriksaan &&
-            item.status === "Terdaftar"
-        );
-        if (kunjunganHariIni) {
-            kunjunganHariIni.status = "Diperiksa";
-        }
         this.reset();
         alert("Pemeriksaan SOAP berhasil disimpan ke rekam medis.");
     }
 
+    if (dataKunjungan.status === "Terdaftar") {
+        dataKunjungan.status = "Diperiksa";
+    }
     simpanData();
     tampilkanSemuaData();
 });
@@ -1209,7 +1200,14 @@ document.getElementById("form-resep").addEventListener("submit", function(e) {
         return;
     }
 
-    const pasienId = Number(document.getElementById("pasien-resep").value);
+    const kunjunganId = Number(document.getElementById("kunjungan-resep").value);
+    const dataKunjungan = kunjungan.find(item => item.id === kunjunganId);
+    if (!dataKunjungan || dataKunjungan.dokterId !== sesiAktif.id) {
+        alert("Pilih kunjungan yang ditugaskan kepada akun dokter Anda.");
+        return;
+    }
+
+    const pasienId = Number(dataKunjungan.pasienId);
     const dataPasien = pasien.find(p => p.id === pasienId);
 
     if (!dataPasien) {
@@ -1218,6 +1216,7 @@ document.getElementById("form-resep").addEventListener("submit", function(e) {
     }
 
     const dataResep = {
+        kunjunganId: kunjunganId,
         pasienId: pasienId,
         namaPasien: dataPasien.nama,
         namaObat: document.getElementById("nama-obat").value.trim(),
@@ -1416,9 +1415,7 @@ function tampilkanLaporan() {
 
     const indikator = [
         { label: "Pasien terdaftar", jumlah: pasien.length, detail: "Total data pasien" },
-        { label: "Kunjungan", jumlah: jumlahKunjungan, detail: "Seluruh status layanan" },
-        { label: "Pemeriksaan SOAP", jumlah: pemeriksaan.length, detail: "Catatan pemeriksaan" },
-        { label: "Resep obat", jumlah: resep.length, detail: "Resep tercatat" }
+        { label: "Kunjungan", jumlah: jumlahKunjungan, detail: "Seluruh status layanan" }
     ];
 
     laporan.innerHTML = indikator.map(item => `

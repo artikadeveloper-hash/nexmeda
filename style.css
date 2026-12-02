@@ -1205,12 +1205,6 @@ td {
     color: #245783;
 }
 
-.btn-delete {
-    background: #fff0ef;
-    border-color: #f3d4d1;
-    color: #a3332c;
-}
-
 tbody tr:hover {
     background: #f8fbfe;
 }
