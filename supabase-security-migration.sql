@@ -15,22 +15,18 @@ create index if not exists visits_doctor_patient_idx on public.visits(dokter_id,
 create index if not exists examinations_visit_idx on public.examinations(kunjungan_id);
 create index if not exists prescriptions_visit_idx on public.prescriptions(kunjungan_id);
 
-update public.examinations e
-set kunjungan_id = (
-    select v.id
-    from public.visits v
-    where v.pasien_id = e.pasien_id
-      and v.tanggal = e.tanggal
-    order by v.id
-    limit 1
+with unambiguous_visits as (
+    select pasien_id, tanggal, min(id) as visit_id
+    from public.visits
+    group by pasien_id, tanggal
+    having count(*) = 1
 )
+update public.examinations e
+set kunjungan_id = v.visit_id
+from unambiguous_visits v
 where e.kunjungan_id is null
-  and exists (
-      select 1
-      from public.visits v
-      where v.pasien_id = e.pasien_id
-        and v.tanggal = e.tanggal
-  );
+  and e.pasien_id = v.pasien_id
+  and e.tanggal = v.tanggal;
 
 -- Prescriptions have no visit/date relationship in the old schema; they remain patient-only until reviewed.
 create or replace function public.mark_visit_as_examined()
@@ -306,8 +302,8 @@ begin
         select 1
         from jsonb_to_recordset(coalesce(p_visits, '[]'::jsonb)) as item(dokter_id uuid)
         left join public.profiles d on d.id = item.dokter_id
-        where item.dokter_id is not null
-          and d.role is distinct from 'dokter'
+        where item.dokter_id is null
+           or d.role is distinct from 'dokter'
     ) then
         raise exception 'Kunjungan hanya dapat ditugaskan kepada akun dokter.';
     end if;
@@ -347,10 +343,28 @@ begin
         coalesce((select max(id) from public.patients), 1),
         exists (select 1 from public.patients)
     );
+    perform setval(
+        pg_get_serial_sequence('public.visits', 'id'),
+        coalesce((select max(id) from public.visits), 1),
+        exists (select 1 from public.visits)
+    );
+    perform setval(
+        pg_get_serial_sequence('public.examinations', 'id'),
+        coalesce((select max(id) from public.examinations), 1),
+        exists (select 1 from public.examinations)
+    );
+    perform setval(
+        pg_get_serial_sequence('public.prescriptions', 'id'),
+        coalesce((select max(id) from public.prescriptions), 1),
+        exists (select 1 from public.prescriptions)
+    );
 end;
 $$;
 
 revoke execute on function public.import_local_snapshot(jsonb, jsonb, jsonb, jsonb) from public, anon;
 grant execute on function public.import_local_snapshot(jsonb, jsonb, jsonb, jsonb) to authenticated;
+revoke execute on function public.mark_visit_as_examined() from public, anon, authenticated;
+revoke execute on function public.current_user_role() from public, anon;
+grant execute on function public.current_user_role() to authenticated;
 
 commit;

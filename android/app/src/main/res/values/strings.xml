@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">NEXMEDA</string>
+    <string name="title_activity_main">NEXMEDA</string>
+    <string name="package_name">app.nexmeda</string>
+    <string name="custom_url_scheme">app.nexmeda</string>
+</resources>
