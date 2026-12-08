@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "build": "node scripts/build-web.js",
+    "build": "node Tools/scripts/build-web.js",
     "android:sync": "npm run build && cap sync android",
     "android:open": "cap open android"
   },

@@ -1,5 +1,8 @@
 {
   "appId": "app.nexmeda",
   "appName": "NEXMEDA",
-  "webDir": "www"
+  "webDir": "App Mobile/Frontend/www",
+  "android": {
+    "path": "App Mobile/Android"
+  }
 }

@@ -1,4 +1,4 @@
-const CACHE_NAME = "nexmeda-v10";
+const CACHE_NAME = "nexmeda-v11";
 const FILES_TO_CACHE = [
     "./",
     "./index.html",
@@ -6,8 +6,8 @@ const FILES_TO_CACHE = [
     "./script.js?v=20261202-doctor-list",
     "./supabase-config.js?v=20261207-supabase",
     "./manifest.json",
-    "./logo-nexmeda.png",
-    "./icon.svg"
+    "./assets/logo-nexmeda.png",
+    "./assets/icon.svg"
 ];
 const STATIC_ASSET_PATHS = new Set(
     FILES_TO_CACHE.map(function (file) {

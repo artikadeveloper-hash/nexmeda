@@ -1,6 +1,6 @@
 node_modules/
-www/
-android/.gradle/
-android/local.properties
-android/app/build/
-android/build/
+App Mobile/Frontend/www/
+App Mobile/Android/.gradle/
+App Mobile/Android/local.properties
+App Mobile/Android/app/build/
+App Mobile/Android/build/
