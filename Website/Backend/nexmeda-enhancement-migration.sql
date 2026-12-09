@@ -2,7 +2,7 @@ begin;
 
 alter table public.profiles drop constraint if exists profiles_role_check;
 alter table public.profiles add constraint profiles_role_check
-  check (role in ('administrator','petugas_pendaftaran','perawat','dokter','apoteker','kepala_klinik','petugas','pasien'));
+  check (role in ('administrator','petugas_pendaftaran','perawat','dokter','apoteker','kepala_klinik','pasien'));
 
 alter table public.patients
   add column if not exists no_bpjs text,
