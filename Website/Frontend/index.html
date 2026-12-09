@@ -133,7 +133,7 @@
             <div class="menu-title">MENU UTAMA</div>
 
             <nav>
-                <button class="nav-link active" data-page="dashboard" data-roles="pasien,dokter,petugas">
+                <button class="nav-link active" data-page="dashboard" data-roles="pasien,administrator,petugas_pendaftaran,perawat,dokter,apoteker,kepala_klinik">
                     <span class="nav-icon" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                             <rect x="3.5" y="3.5" width="7" height="7" rx="1"></rect>
@@ -145,7 +145,7 @@
                     <span class="nav-label">Dashboard</span>
                 </button>
 
-                <button class="nav-link" data-page="pasien" data-roles="pasien,dokter,petugas">
+                <button class="nav-link" data-page="pasien" data-roles="pasien,administrator,petugas_pendaftaran,perawat,dokter,kepala_klinik">
                     <span class="nav-icon" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                             <circle cx="9" cy="8" r="3"></circle>
@@ -156,7 +156,7 @@
                     <span class="nav-label">Data Pasien</span>
                 </button>
 
-                <button class="nav-link" data-page="pendaftaran" data-roles="petugas">
+                <button class="nav-link" data-page="pendaftaran" data-roles="administrator,petugas_pendaftaran">
                     <span class="nav-icon" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                             <rect x="4" y="5" width="16" height="16" rx="2"></rect>
@@ -166,7 +166,7 @@
                     <span class="nav-label">Pendaftaran</span>
                 </button>
 
-                <button class="nav-link" data-page="akun-dokter" data-roles="petugas">
+                <button class="nav-link" data-page="akun-dokter" data-roles="administrator">
                     <span class="nav-icon" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                             <circle cx="9" cy="7.5" r="3"></circle>
@@ -176,7 +176,7 @@
                     <span class="nav-label">Akun Dokter</span>
                 </button>
 
-                <button class="nav-link" data-page="kunjungan" data-roles="pasien,dokter,petugas">
+                <button class="nav-link" data-page="kunjungan" data-roles="pasien,administrator,petugas_pendaftaran,perawat,dokter,kepala_klinik">
                     <span class="nav-icon" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                             <rect x="4" y="5" width="16" height="16" rx="2"></rect>
@@ -186,7 +186,7 @@
                     <span class="nav-label">Kunjungan</span>
                 </button>
 
-                <button class="nav-link" data-page="pemeriksaan" data-roles="pasien,dokter">
+                <button class="nav-link" data-page="pemeriksaan" data-roles="pasien,administrator,perawat,dokter,kepala_klinik">
                     <span class="nav-icon" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M7 3.5h8l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-10A1.5 1.5 0 0 1 6 20V5a1.5 1.5 0 0 1 1-1.5Z"></path>
@@ -196,7 +196,7 @@
                     <span class="nav-label">Pemeriksaan SOAP</span>
                 </button>
 
-                <button class="nav-link" data-page="resep" data-roles="pasien,dokter">
+                <button class="nav-link" data-page="resep" data-roles="pasien,administrator,dokter,apoteker,kepala_klinik">
                     <span class="nav-icon" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M8.2 19.2a4.2 4.2 0 0 1-5.9-5.9l7-7a4.2 4.2 0 0 1 5.9 5.9l-7 7Z"></path>
@@ -206,7 +206,17 @@
                     <span class="nav-label">Resep Obat</span>
                 </button>
 
-                <button class="nav-link" data-page="laporan" data-roles="petugas">
+                <button class="nav-link" data-page="diagnosis" data-roles="administrator,dokter,kepala_klinik">
+                    <span class="nav-icon" aria-hidden="true">Dx</span>
+                    <span class="nav-label">Diagnosis ICD-10</span>
+                </button>
+
+                <button class="nav-link" data-page="obat" data-roles="administrator,apoteker,kepala_klinik">
+                    <span class="nav-icon" aria-hidden="true">Rx</span>
+                    <span class="nav-label">Manajemen Obat</span>
+                </button>
+
+                <button class="nav-link" data-page="laporan" data-roles="administrator,petugas_pendaftaran,kepala_klinik">
                     <span class="nav-icon" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M4 20.5h16M6.5 18V11M12 18V5M17.5 18v-4"></path>
@@ -215,7 +225,7 @@
                     <span class="nav-label">Laporan</span>
                 </button>
 
-                <button class="nav-link" data-page="satusehat" data-roles="petugas">
+                <button class="nav-link" data-page="satusehat" data-roles="administrator,kepala_klinik">
                     <span class="nav-icon" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                             <path d="m9.5 14.5 5-5"></path>
@@ -358,7 +368,7 @@
                             <input
                                 type="text"
                                 id="cari-pasien"
-                                placeholder="Cari nama pasien..."
+                                placeholder="Cari nama, NIK, No. RM, BPJS, atau telepon..."
                             >
                         </div>
 
@@ -412,6 +422,24 @@
                                         required
                                         placeholder="16 digit NIK"
                                     >
+                                </div>
+
+                                <div class="form-group">
+                                    <label>Nomor BPJS</label>
+                                    <input type="text" id="no-bpjs" maxlength="13" inputmode="numeric" placeholder="Kosongkan jika pasien Umum">
+                                </div>
+
+                                <div class="form-group">
+                                    <label>Jenis Pembayaran</label>
+                                    <select id="jenis-pembayaran" required>
+                                        <option value="Umum">Umum</option>
+                                        <option value="BPJS">BPJS</option>
+                                    </select>
+                                </div>
+
+                                <div class="form-group">
+                                    <label>Nomor Telepon</label>
+                                    <input type="tel" id="no-telepon" maxlength="15" inputmode="tel" placeholder="Contoh: 081234567890">
                                 </div>
 
                                 <div class="form-group">
@@ -519,6 +547,29 @@
                                         required
                                     >
                                 </div>
+
+                                <div class="form-group">
+                                    <label>Poli</label>
+                                    <select id="poli-kunjungan" required>
+                                        <option value="">Pilih poli</option>
+                                        <option value="1">Poli Umum</option>
+                                        <option value="2">Poli Gigi</option>
+                                        <option value="3">Poli Anak</option>
+                                        <option value="4">Poli KIA</option>
+                                        <option value="5">Poli Mata</option>
+                                        <option value="6">Poli Saraf</option>
+                                    </select>
+                                </div>
+
+                                <div class="form-group">
+                                    <label>Status Layanan</label>
+                                    <select id="status-kunjungan">
+                                        <option value="Antre">Antre</option>
+                                        <option value="Dilayani">Dilayani</option>
+                                        <option value="Selesai">Selesai</option>
+                                        <option value="Batal">Batal</option>
+                                    </select>
+                                </div>
                             </div>
 
                             <button type="submit" class="btn-primary" id="submit-kunjungan">
@@ -567,6 +618,38 @@
                                 <select id="kunjungan-soap" required>
                                     <option value="">Pilih kunjungan</option>
                                 </select>
+                            </div>
+
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label>Sistolik (mmHg)</label>
+                                    <input type="number" id="tekanan-sistolik" min="40" max="300" placeholder="120">
+                                </div>
+                                <div class="form-group">
+                                    <label>Diastolik (mmHg)</label>
+                                    <input type="number" id="tekanan-diastolik" min="30" max="200" placeholder="80">
+                                </div>
+                                <div class="form-group">
+                                    <label>Suhu Tubuh (°C)</label>
+                                    <input type="number" id="suhu-tubuh" min="30" max="45" step="0.1" placeholder="36.5">
+                                </div>
+                                <div class="form-group">
+                                    <label>Berat Badan (kg)</label>
+                                    <input type="number" id="berat-badan" min="1" max="300" step="0.1" placeholder="60">
+                                </div>
+                                <div class="form-group">
+                                    <label>Tinggi Badan (cm)</label>
+                                    <input type="number" id="tinggi-badan" min="30" max="250" step="0.1" placeholder="170">
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label>Keluhan Utama</label>
+                                <textarea id="keluhan-utama" rows="2" placeholder="Keluhan utama yang disampaikan pasien"></textarea>
+                            </div>
+                            <div class="form-group">
+                                <label>Riwayat Penyakit</label>
+                                <textarea id="riwayat-penyakit" rows="2" placeholder="Riwayat penyakit, alergi, atau pengobatan"></textarea>
                             </div>
 
                             <div class="form-group">
@@ -709,10 +792,91 @@
                                         <th>Nama Obat</th>
                                         <th>Dosis</th>
                                         <th>Jumlah</th>
+                                        <th>Status</th>
                                         <th id="aksi-heading-resep">Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody id="tabel-resep"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- DIAGNOSIS ICD-10 -->
+                <section id="diagnosis" class="page">
+                    <div class="section-heading">
+                        <div>
+                            <h2>Diagnosis ICD-10</h2>
+                            <p>Catat diagnosis utama dan sekunder berdasarkan kunjungan pasien.</p>
+                        </div>
+                    </div>
+                    <div class="panel" id="panel-form-diagnosis">
+                        <form id="form-diagnosis">
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label>Kunjungan</label>
+                                    <select id="kunjungan-diagnosis" required></select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Kode ICD-10</label>
+                                    <input type="text" id="kode-icd10" required placeholder="Contoh: J00">
+                                </div>
+                                <div class="form-group">
+                                    <label>Nama Diagnosis</label>
+                                    <input type="text" id="nama-diagnosis" required placeholder="Nama diagnosis">
+                                </div>
+                                <div class="form-group">
+                                    <label>Kategori</label>
+                                    <select id="kategori-diagnosis">
+                                        <option value="Utama">Utama</option>
+                                        <option value="Sekunder">Sekunder</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <button type="submit" class="btn-primary">Simpan Diagnosis</button>
+                        </form>
+                    </div>
+                    <div class="panel">
+                        <div class="table-header">
+                            <h3>Riwayat Diagnosis</h3>
+                            <input type="text" id="cari-diagnosis" placeholder="Cari kode atau diagnosis...">
+                        </div>
+                        <div class="table-wrapper">
+                            <table>
+                                <thead><tr><th>Pasien</th><th>Kode</th><th>Diagnosis</th><th>Kategori</th><th>Kunjungan</th></tr></thead>
+                                <tbody id="tabel-diagnosis"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- MANAJEMEN OBAT -->
+                <section id="obat" class="page">
+                    <div class="section-heading">
+                        <div>
+                            <h2>Manajemen Obat</h2>
+                            <p>Kelola stok obat, satuan, batas minimum, dan tanggal kedaluwarsa.</p>
+                        </div>
+                    </div>
+                    <div class="panel" id="panel-form-obat">
+                        <form id="form-obat">
+                            <div class="form-grid">
+                                <div class="form-group"><label>Kode Obat</label><input type="text" id="kode-obat" required></div>
+                                <div class="form-group"><label>Nama Obat</label><input type="text" id="nama-medicine" required></div>
+                                <div class="form-group"><label>Satuan</label><input type="text" id="satuan-obat" value="tablet" required></div>
+                                <div class="form-group"><label>Stok</label><input type="number" id="stok-obat" min="0" required></div>
+                                <div class="form-group"><label>Stok Minimum</label><input type="number" id="stok-minimum" min="0" value="10" required></div>
+                                <div class="form-group"><label>Tanggal Kedaluwarsa</label><input type="date" id="expired-obat"></div>
+                            </div>
+                            <button type="submit" class="btn-primary">Simpan Obat</button>
+                        </form>
+                    </div>
+                    <div class="panel">
+                        <div class="table-header"><h3>Daftar Obat</h3><input type="text" id="cari-obat" placeholder="Cari kode atau nama obat..."></div>
+                        <div class="table-wrapper">
+                            <table>
+                                <thead><tr><th>Kode</th><th>Nama</th><th>Satuan</th><th>Stok</th><th>Kedaluwarsa</th><th>Status</th></tr></thead>
+                                <tbody id="tabel-obat"></tbody>
                             </table>
                         </div>
                     </div>

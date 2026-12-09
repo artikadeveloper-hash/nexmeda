@@ -1,4 +1,4 @@
--- Replaces existing access policies on these five tables.
+    -- Replaces existing access policies on these five tables.
 -- Historical visits must be assigned to a doctor by a petugas before doctors can access them.
 begin;
 
