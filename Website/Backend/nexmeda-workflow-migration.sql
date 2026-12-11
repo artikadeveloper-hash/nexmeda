@@ -2,10 +2,13 @@
 begin;
 
 alter table public.profiles drop constraint if exists profiles_role_check;
+update public.profiles
+set role = 'petugas_pendaftaran'
+where role = 'petugas';
 alter table public.profiles add constraint profiles_role_check
   check (role in (
     'administrator','petugas_pendaftaran','perawat','dokter',
-    'apoteker','kepala_klinik','petugas','pasien'
+    'apoteker','kepala_klinik','pasien'
   ));
 
 alter table public.patients
@@ -124,7 +127,7 @@ drop policy if exists "visits_insert_registration_staff" on public.visits;
 create policy "visits_insert_registration_staff"
 on public.visits for insert to authenticated
 with check (
-  public.current_user_role() in ('administrator','petugas_pendaftaran','petugas')
+  public.current_user_role() in ('administrator','petugas_pendaftaran')
   and exists (
     select 1 from public.profiles d
     where d.id = visits.dokter_id and d.role = 'dokter'
@@ -137,10 +140,10 @@ drop policy if exists "visits_update_authorized_staff" on public.visits;
 create policy "visits_update_authorized_staff"
 on public.visits for update to authenticated
 using (
-  public.current_user_role() in ('administrator','petugas_pendaftaran','petugas')
+  public.current_user_role() in ('administrator','petugas_pendaftaran')
 )
 with check (
-  public.current_user_role() in ('administrator','petugas_pendaftaran','petugas')
+  public.current_user_role() in ('administrator','petugas_pendaftaran')
   and exists (
     select 1 from public.profiles d
     where d.id = visits.dokter_id and d.role = 'dokter'
@@ -150,13 +153,13 @@ with check (
 drop policy if exists "patients_insert_staff" on public.patients;
 create policy "patients_insert_staff"
 on public.patients for insert to authenticated
-with check (public.current_user_role() in ('administrator','petugas_pendaftaran','petugas'));
+with check (public.current_user_role() in ('administrator','petugas_pendaftaran'));
 
 drop policy if exists "patients_update_staff" on public.patients;
 create policy "patients_update_staff"
 on public.patients for update to authenticated
-using (public.current_user_role() in ('administrator','petugas_pendaftaran','petugas'))
-with check (public.current_user_role() in ('administrator','petugas_pendaftaran','petugas'));
+using (public.current_user_role() in ('administrator','petugas_pendaftaran'))
+with check (public.current_user_role() in ('administrator','petugas_pendaftaran'));
 
 drop policy if exists "profiles_select_authorized" on public.profiles;
 create policy "profiles_select_authorized"
@@ -167,7 +170,7 @@ using (
   or (
     role = 'dokter'
     and public.current_user_role() in (
-      'petugas_pendaftaran','perawat','dokter','kepala_klinik','petugas'
+      'petugas_pendaftaran','perawat','dokter','apoteker'
     )
   )
 );
@@ -177,7 +180,7 @@ create policy "patients_select_authorized"
 on public.patients for select to authenticated
 using (
   public.current_user_role() in (
-    'administrator','petugas_pendaftaran','perawat','kepala_klinik','petugas'
+    'petugas_pendaftaran','perawat'
   )
   or (
     public.current_user_role() = 'dokter'
@@ -197,7 +200,7 @@ create policy "visits_select_authorized"
 on public.visits for select to authenticated
 using (
   public.current_user_role() in (
-    'administrator','petugas_pendaftaran','perawat','kepala_klinik','petugas'
+    'petugas_pendaftaran','perawat'
   )
   or (public.current_user_role() = 'dokter' and dokter_id = auth.uid())
   or exists (
@@ -306,7 +309,7 @@ declare
   v_queue_number integer;
   v_visit public.visits%rowtype;
 begin
-  if public.current_user_role() not in ('administrator','petugas_pendaftaran','petugas') then
+  if public.current_user_role() not in ('administrator','petugas_pendaftaran') then
     raise exception 'Hanya petugas pendaftaran yang dapat mendaftarkan kunjungan.';
   end if;
 
@@ -367,7 +370,7 @@ declare
   v_no_kunjungan text;
   v_visit public.visits%rowtype;
 begin
-  if public.current_user_role() not in ('administrator','petugas_pendaftaran','petugas') then
+  if public.current_user_role() not in ('administrator','petugas_pendaftaran') then
     raise exception 'Hanya petugas pendaftaran yang dapat mengubah data pendaftaran.';
   end if;
 
@@ -445,7 +448,7 @@ declare
   v_visit_status text;
 begin
   if public.current_user_role() not in (
-    'administrator','petugas_pendaftaran','perawat','dokter','petugas'
+    'petugas_pendaftaran','perawat','dokter'
   ) then
     raise exception 'Role ini tidak dapat mengubah status antrean.';
   end if;

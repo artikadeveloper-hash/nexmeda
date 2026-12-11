@@ -13,7 +13,11 @@ create table public.profiles (
     email text not null,
     nama text not null,
     role text not null default 'pasien'
-        check (role in ('petugas', 'dokter', 'pasien')),
+        check (role in (
+            'administrator', 'petugas_pendaftaran', 'perawat', 'dokter',
+            'apoteker', 'kepala_klinik', 'pasien'
+        )),
+    aktif boolean not null default true,
     patient_id bigint unique references public.patients(id) on delete set null
 );
 
@@ -197,14 +201,14 @@ using (
     id = (select auth.uid())
     or (
         role = 'dokter'
-        and (select public.current_user_role()) = 'petugas'
+        and (select public.current_user_role()) = 'petugas_pendaftaran'
     )
 );
 
 create policy "patients_select_authorized"
 on public.patients for select to authenticated
 using (
-    (select public.current_user_role()) = 'petugas'
+    (select public.current_user_role()) = 'petugas_pendaftaran'
     or (
         (select public.current_user_role()) = 'dokter'
         and exists (
@@ -220,16 +224,16 @@ using (
 );
 create policy "patients_insert_staff"
 on public.patients for insert to authenticated
-with check ((select public.current_user_role()) = 'petugas');
+with check ((select public.current_user_role()) = 'petugas_pendaftaran');
 create policy "patients_update_staff"
 on public.patients for update to authenticated
-using ((select public.current_user_role()) = 'petugas')
-with check ((select public.current_user_role()) = 'petugas');
+using ((select public.current_user_role()) = 'petugas_pendaftaran')
+with check ((select public.current_user_role()) = 'petugas_pendaftaran');
 
 create policy "visits_select_authorized"
 on public.visits for select to authenticated
 using (
-    (select public.current_user_role()) = 'petugas'
+    (select public.current_user_role()) = 'petugas_pendaftaran'
     or (
         (select public.current_user_role()) = 'dokter'
         and dokter_id = (select auth.uid())
@@ -242,7 +246,7 @@ using (
 create policy "visits_insert_staff"
 on public.visits for insert to authenticated
 with check (
-    (select public.current_user_role()) = 'petugas'
+    (select public.current_user_role()) = 'petugas_pendaftaran'
     and dokter_id is not null
     and exists (
         select 1 from public.profiles d
@@ -251,9 +255,9 @@ with check (
 );
 create policy "visits_update_staff"
 on public.visits for update to authenticated
-using ((select public.current_user_role()) = 'petugas')
+using ((select public.current_user_role()) = 'petugas_pendaftaran')
 with check (
-    (select public.current_user_role()) = 'petugas'
+    (select public.current_user_role()) = 'petugas_pendaftaran'
     and dokter_id is not null
     and exists (
         select 1 from public.profiles d
@@ -391,7 +395,7 @@ security definer
 set search_path = ''
 as $$
 begin
-    if public.current_user_role() is distinct from 'petugas' then
+    if public.current_user_role() is distinct from 'petugas_pendaftaran' then
         raise exception 'Hanya petugas yang dapat mengimpor data lokal.';
     end if;
 
@@ -481,7 +485,7 @@ revoke execute on function public.import_local_snapshot(jsonb, jsonb, jsonb, jso
 grant execute on function public.import_local_snapshot(jsonb, jsonb, jsonb, jsonb) to authenticated;
 
 -- Buat akun di Authentication > Users, lalu tetapkan peran lewat SQL editor:
--- update public.profiles set nama = 'Nama Petugas', role = 'petugas'
+-- update public.profiles set nama = 'Nama Petugas', role = 'petugas_pendaftaran'
 -- where email = 'email-petugas@example.com';
 -- update public.profiles set nama = 'Nama Dokter', role = 'dokter'
 -- where email = 'email-dokter@example.com';

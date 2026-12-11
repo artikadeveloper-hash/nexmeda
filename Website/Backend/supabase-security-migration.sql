@@ -86,14 +86,14 @@ using (
     id = (select auth.uid())
     or (
         role = 'dokter'
-        and (select public.current_user_role()) = 'petugas'
+        and (select public.current_user_role()) = 'petugas_pendaftaran'
     )
 );
 
 create policy "patients_select_authorized"
 on public.patients for select to authenticated
 using (
-    (select public.current_user_role()) = 'petugas'
+    (select public.current_user_role()) = 'petugas_pendaftaran'
     or (
         (select public.current_user_role()) = 'dokter'
         and exists (
@@ -109,16 +109,16 @@ using (
 );
 create policy "patients_insert_staff"
 on public.patients for insert to authenticated
-with check ((select public.current_user_role()) = 'petugas');
+with check ((select public.current_user_role()) = 'petugas_pendaftaran');
 create policy "patients_update_staff"
 on public.patients for update to authenticated
-using ((select public.current_user_role()) = 'petugas')
-with check ((select public.current_user_role()) = 'petugas');
+using ((select public.current_user_role()) = 'petugas_pendaftaran')
+with check ((select public.current_user_role()) = 'petugas_pendaftaran');
 
 create policy "visits_select_authorized"
 on public.visits for select to authenticated
 using (
-    (select public.current_user_role()) = 'petugas'
+    (select public.current_user_role()) = 'petugas_pendaftaran'
     or (
         (select public.current_user_role()) = 'dokter'
         and dokter_id = (select auth.uid())
@@ -131,7 +131,7 @@ using (
 create policy "visits_insert_staff"
 on public.visits for insert to authenticated
 with check (
-    (select public.current_user_role()) = 'petugas'
+    (select public.current_user_role()) = 'petugas_pendaftaran'
     and dokter_id is not null
     and exists (
         select 1 from public.profiles d
@@ -140,9 +140,9 @@ with check (
 );
 create policy "visits_update_staff"
 on public.visits for update to authenticated
-using ((select public.current_user_role()) = 'petugas')
+using ((select public.current_user_role()) = 'petugas_pendaftaran')
 with check (
-    (select public.current_user_role()) = 'petugas'
+    (select public.current_user_role()) = 'petugas_pendaftaran'
     and dokter_id is not null
     and exists (
         select 1 from public.profiles d
@@ -280,7 +280,7 @@ security definer
 set search_path = ''
 as $$
 begin
-    if public.current_user_role() is distinct from 'petugas' then
+    if public.current_user_role() is distinct from 'petugas_pendaftaran' then
         raise exception 'Hanya petugas yang dapat mengimpor data lokal.';
     end if;
 

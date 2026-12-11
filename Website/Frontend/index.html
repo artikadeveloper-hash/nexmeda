@@ -12,63 +12,80 @@
     <link rel="manifest" href="manifest.json">
     <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="assets/icon.svg">
-    <link rel="stylesheet" href="style.css?v=20261209-login-motion-v2">
+    <link rel="stylesheet" href="style.css?v=20261211-medical-login">
 </head>
 <body>
 
     <section class="login-screen" id="login-screen">
         <div class="login-atmosphere" aria-hidden="true">
+            <span class="login-orb login-orb-one"></span>
+            <span class="login-orb login-orb-two"></span>
+            <span class="login-orb login-orb-three"></span>
             <span class="login-particle login-particle-one"></span>
             <span class="login-particle login-particle-two"></span>
             <span class="login-particle login-particle-three"></span>
             <span class="login-particle login-particle-four"></span>
-            <span class="login-particle login-particle-five"></span>
         </div>
         <div class="login-shell">
             <div class="login-card">
                 <section class="login-art" aria-label="Tentang NEXMEDA">
                     <div class="login-art-brand">
                         <img class="login-art-logo" src="assets/logo-nexmeda.png" alt="Logo NEXMEDA — Next Generation Medical Data">
-                    </div>
-                    <div class="medical-visual" aria-hidden="true">
-                        <div class="medical-orbit medical-orbit-one"></div>
-                        <div class="medical-orbit medical-orbit-two"></div>
-                        <div class="medical-record">
-                            <span class="medical-record-cross">+</span>
-                            <span class="medical-record-line medical-record-line-one"></span>
-                            <span class="medical-record-line medical-record-line-two"></span>
-                            <span class="medical-record-line medical-record-line-three"></span>
-                            <span class="medical-record-pulse"></span>
-                        </div>
-                        <div class="medical-float medical-float-hospital">
-                            <svg viewBox="0 0 32 32" fill="none">
-                                <path d="M6 27V9h20v18M3 27h26M12 9V5h8v4M12 15h2m4 0h2m-8 5h2m4 0h2m-6 7v-4h4v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-                                <path d="M14 2h4m-2-2v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-                            </svg>
-                        </div>
-                        <div class="medical-float medical-float-heart">
-                            <svg viewBox="0 0 32 32" fill="none">
-                                <path d="M16 27S4 20 4 11.5A6.5 6.5 0 0 1 16 8a6.5 6.5 0 0 1 12 3.5C28 20 16 27 16 27Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
-                                <path d="M6 16h6l2-4 3.5 8 2-4H26" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-                            </svg>
-                        </div>
-                        <div class="medical-float medical-float-stethoscope">
-                            <svg viewBox="0 0 32 32" fill="none">
-                                <path d="M8 5v7a6 6 0 0 0 12 0V5M5 5h6m6 0h6M14 18v2a7 7 0 0 0 14 0v-2m-3 0a3 3 0 1 0 6 0 3 3 0 0 0-6 0Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-                            </svg>
-                        </div>
-                        <svg class="medical-ekg" viewBox="0 0 560 100" preserveAspectRatio="none">
-                            <path class="medical-ekg-line" d="M0 54h135l18-1 15-1 14 2 15-1 14 1 16-1 15 1 19-1 15-1 10-1 12-29 12 58 13-38 12 14h36l12-1 14 1 17-1 15 1 14-1 17 1 15-1 17 1 15-1 15 1 13-1 15 1 15-1 18 1 15-1 16 1 14-1 22 1" />
-                        </svg>
+                        <span class="login-brand-tagline">Next Generation<br>Medical Data</span>
                     </div>
                     <div class="login-art-copy">
-                        <p>Next Generation Medical Data</p>
-                        <h2>Pelayanan Kesehatan, Lebih Terhubung</h2>
-                        <span>Rekam medis elektronik yang membantu menghubungkan setiap langkah pelayanan pasien.</span>
+                        <span class="login-eyebrow">Sistem Rekam Medis Elektronik</span>
+                        <h2>Pelayanan Kesehatan,<br><em>Lebih Terhubung.</em></h2>
+                        <p>Informasi kesehatan yang terintegrasi untuk mendukung pelayanan klinik yang lebih baik.</p>
                     </div>
+                    <div class="login-medical-visual" aria-hidden="true">
+                        <svg class="medical-network" viewBox="0 0 520 280" fill="none">
+                            <path class="network-line" d="M56 178H126L146 153L165 199L190 111L217 179H258" />
+                            <path class="network-line network-line-secondary" d="M260 179H322" />
+                            <path class="network-line network-line-secondary" d="M260 179L302 126" />
+                            <path class="network-line network-line-secondary" d="M260 179L305 226" />
+                            <circle class="network-node" cx="260" cy="179" r="8" />
+                            <circle class="network-node" cx="326" cy="179" r="5" />
+                            <circle class="network-node" cx="306" cy="122" r="5" />
+                            <circle class="network-node" cx="309" cy="230" r="5" />
+                        </svg>
+                        <div class="medical-icon medical-icon-hospital">
+                            <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M6 27V8.5A2.5 2.5 0 0 1 8.5 6h15A2.5 2.5 0 0 1 26 8.5V27M3 27h26M12 11h8M16 7v8M11 27v-6h10v6" />
+                            </svg>
+                        </div>
+                        <div class="medical-icon medical-icon-record">
+                            <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M9 5.5h11l5 5V26a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V7.5a2 2 0 0 1 2-2Z" />
+                                <path d="M19.5 6v5h5M11 17h10M11 21h7" />
+                                <path d="M15 12.5v4M13 14.5h4" />
+                            </svg>
+                        </div>
+                        <div class="medical-icon medical-icon-stethoscope">
+                            <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M9 5v8a6 6 0 0 0 12 0V5M6.5 5h5M18.5 5h5M15 19v2a5 5 0 0 0 10 0v-2" />
+                                <circle cx="25" cy="17" r="2" />
+                                <circle cx="15" cy="27" r="2" />
+                            </svg>
+                        </div>
+                        <div class="medical-icon medical-icon-heart">
+                            <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M27 11.5c0 7-11 14-11 14s-11-7-11-14A5.5 5.5 0 0 1 16 8a5.5 5.5 0 0 1 11 3.5Z" />
+                                <path d="M7.5 16h5l2-3.5 3.2 7 2.3-3.5h4.5" />
+                            </svg>
+                        </div>
+                        <span class="medical-visual-glow"></span>
+                    </div>
+                    <p class="login-art-caption">Satu sistem. Layanan yang lebih terhubung.</p>
                 </section>
-                <div class="auth-panel">
+                <div class="auth-panel" id="auth-panel">
                     <div class="auth-heading">
+                        <span class="auth-heading-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 21s-8-4.4-8-11V5l8-3 8 3v5c0 6.6-8 11-8 11Z" />
+                                <path d="M12 8v7M8.5 11.5h7" />
+                            </svg>
+                        </span>
                         <h1 id="auth-title">Selamat Datang di NEXMEDA</h1>
                         <p class="login-intro" id="auth-subtitle">Silakan masuk untuk melanjutkan.</p>
                     </div>
@@ -76,44 +93,34 @@
                     <form id="login-form">
                         <div class="form-group">
                             <label for="login-email">Email</label>
-                            <div class="auth-input-wrap">
-                                <svg class="auth-input-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                                    <rect x="3.5" y="5" width="17" height="14" rx="3" stroke="currentColor" stroke-width="1.7"/>
-                                    <path d="m5 7 7 5 7-5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-                                </svg>
-                                <input id="login-email" type="email" autocomplete="username" required placeholder="nama@email.com">
-                            </div>
+                            <input id="login-email" type="email" autocomplete="username" required placeholder="nama@email.com">
                         </div>
                         <div class="form-group">
-                            <label for="login-password">Kata sandi</label>
-                            <div class="auth-input-wrap">
-                                <svg class="auth-input-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                                    <rect x="4" y="10" width="16" height="11" rx="2.5" stroke="currentColor" stroke-width="1.7"/>
-                                    <path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
-                                </svg>
-                                <input id="login-password" type="password" autocomplete="current-password" required placeholder="Masukkan kata sandi">
-                                <button type="button" class="password-toggle" id="toggle-login-password"
-                                    aria-label="Tampilkan kata sandi" aria-pressed="false" aria-controls="login-password">
-                                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                                        <path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z" stroke="currentColor" stroke-width="1.7"/>
-                                        <circle cx="12" cy="12" r="2.7" stroke="currentColor" stroke-width="1.7"/>
+                            <label for="login-password">Sandi</label>
+                            <div class="password-field">
+                                <input id="login-password" type="password" autocomplete="current-password" required placeholder="Masukkan sandi">
+                                <button type="button" class="password-toggle" data-password-toggle="login-password" aria-label="Tampilkan sandi" aria-pressed="false">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z" />
+                                        <circle cx="12" cy="12" r="2.5" />
                                     </svg>
                                 </button>
                             </div>
                         </div>
                         <div class="login-options">
-                            <label class="remember-option" for="remember-session">
-                                <input id="remember-session" type="checkbox">
+                            <label class="remember-option" for="remember-me">
+                                <input id="remember-me" type="checkbox">
+                                <span class="custom-check" aria-hidden="true"></span>
                                 <span>Ingat saya</span>
                             </label>
-                            <button type="button" class="link-button forgot-password" id="forgot-password">Lupa kata sandi?</button>
+                            <button type="button" class="link-button forgot-link" id="show-forgot-password">Lupa sandi?</button>
                         </div>
-                        <button type="submit" class="btn-primary login-submit" aria-busy="false">
-                            <span class="button-spinner" aria-hidden="true"></span>
+                        <button type="submit" class="btn-primary login-submit">
                             <span class="button-label">Masuk</span>
+                            <span class="button-spinner" aria-hidden="true"></span>
                         </button>
                         <p class="login-error" id="login-error" role="alert" hidden></p>
-                        <p class="login-status" id="login-status" role="status" aria-live="polite" hidden></p>
+                        <p class="login-status" id="login-status" role="status" hidden></p>
                         <p class="signup-prompt">Belum punya akun pasien? <button type="button" class="link-button" id="show-patient-signup">Daftar akun pasien</button></p>
                     </form>
 
@@ -151,45 +158,59 @@
                             <input id="signup-email" type="email" autocomplete="email" required>
                         </div>
                         <div class="form-group">
-                            <label for="signup-password">Buat kata sandi (minimal 8 karakter)</label>
+                            <label for="signup-password">Buat sandi (minimal 8 karakter)</label>
                             <input id="signup-password" type="password" autocomplete="new-password" minlength="8" required>
                         </div>
                         <div class="form-group">
-                            <label for="signup-password-confirm">Ulangi kata sandi</label>
+                            <label for="signup-password-confirm">Ulangi sandi</label>
                             <input id="signup-password-confirm" type="password" autocomplete="new-password" minlength="8" required>
                         </div>
-                        <button type="submit" class="btn-primary login-submit" aria-busy="false">
+                        <button type="submit" class="btn-primary login-submit">
+                            <span class="button-label">Buat Akun Pasien</span>
                             <span class="button-spinner" aria-hidden="true"></span>
-                            <span class="button-label">Daftar Akun Pasien</span>
                         </button>
-                        <button type="button" class="btn-secondary login-back" id="back-to-login">Kembali ke Login</button>
+                        <button type="button" class="login-text-back" id="back-to-login">Kembali ke login</button>
                         <p class="login-error" id="signup-error" role="alert" hidden></p>
                     </form>
 
-                    <form id="password-reset-form" hidden>
+                    <form id="forgot-password-form" hidden>
                         <div class="form-group">
-                            <label for="reset-password">Kata sandi baru</label>
-                            <input id="reset-password" type="password" autocomplete="new-password" minlength="8" required>
+                            <label for="forgot-email">Email akun</label>
+                            <input id="forgot-email" type="email" autocomplete="email" required placeholder="nama@email.com">
                         </div>
-                        <div class="form-group">
-                            <label for="reset-password-confirm">Ulangi kata sandi baru</label>
-                            <input id="reset-password-confirm" type="password" autocomplete="new-password" minlength="8" required>
-                        </div>
-                        <button type="submit" class="btn-primary login-submit" aria-busy="false">
+                        <button type="submit" class="btn-primary login-submit">
+                            <span class="button-label">Kirim tautan pemulihan</span>
                             <span class="button-spinner" aria-hidden="true"></span>
-                            <span class="button-label">Simpan Kata Sandi Baru</span>
                         </button>
-                        <button type="button" class="btn-secondary login-back" id="back-from-password-reset">Kembali ke Login</button>
-                        <p class="login-error" id="password-reset-error" role="alert" hidden></p>
+                        <p class="login-error" id="forgot-error" role="alert" hidden></p>
+                        <p class="login-status" id="forgot-status" role="status" hidden></p>
+                        <button type="button" class="login-text-back" data-back-to-login>Kembali ke login</button>
                     </form>
 
-                    <p class="login-warning">
-                        Autentikasi dan data tersimpan di Supabase. Penggunaan untuk data kesehatan nyata tetap memerlukan peninjauan keamanan dan kepatuhan yang sesuai.
-                    </p>
-                    <p class="login-account-note">Akun petugas dan dokter dibuat melalui Supabase Dashboard.</p>
+                    <form id="recovery-form" hidden>
+                        <div class="form-group">
+                            <label for="recovery-password">Sandi baru (minimal 8 karakter)</label>
+                            <input id="recovery-password" type="password" autocomplete="new-password" minlength="8" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="recovery-password-confirm">Ulangi sandi baru</label>
+                            <input id="recovery-password-confirm" type="password" autocomplete="new-password" minlength="8" required>
+                        </div>
+                        <button type="submit" class="btn-primary login-submit">
+                            <span class="button-label">Simpan sandi baru</span>
+                            <span class="button-spinner" aria-hidden="true"></span>
+                        </button>
+                        <p class="login-error" id="recovery-error" role="alert" hidden></p>
+                    </form>
+
+                    <p class="login-warning">Autentikasi dan data tersimpan di Supabase. Penggunaan untuk data kesehatan nyata tetap memerlukan peninjauan keamanan dan kepatuhan yang sesuai.</p>
+                    <p class="login-staff-note">Akun petugas dan dokter dikelola melalui Supabase.</p>
                 </div>
             </div>
-            <footer class="login-footer">© NEXMEDA · Next Generation Medical Data</footer>
+            <footer class="login-footer">
+                <span>© 2026 NEXMEDA</span>
+                <span>Pelayanan kesehatan, lebih terhubung.</span>
+            </footer>
         </div>
     </section>
 
@@ -210,7 +231,7 @@
             <div class="menu-title">MENU UTAMA</div>
 
             <nav>
-                <button class="nav-link active" data-page="dashboard" data-roles="pasien,administrator,petugas_pendaftaran,perawat,dokter,apoteker,kepala_klinik">
+                <button class="nav-link active" data-page="dashboard">
                     <span class="nav-icon" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                             <rect x="3.5" y="3.5" width="7" height="7" rx="1"></rect>
@@ -222,7 +243,7 @@
                     <span class="nav-label">Dashboard</span>
                 </button>
 
-                <button class="nav-link" data-page="pasien" data-roles="pasien,administrator,petugas_pendaftaran,perawat,dokter,kepala_klinik">
+                <button class="nav-link" data-page="pasien">
                     <span class="nav-icon" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                             <circle cx="9" cy="8" r="3"></circle>
@@ -233,7 +254,7 @@
                     <span class="nav-label">Data Pasien</span>
                 </button>
 
-                <button class="nav-link" data-page="pendaftaran" data-roles="administrator,petugas_pendaftaran">
+                <button class="nav-link" data-page="pendaftaran">
                     <span class="nav-icon" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                             <rect x="4" y="5" width="16" height="16" rx="2"></rect>
@@ -243,17 +264,17 @@
                     <span class="nav-label">Pendaftaran</span>
                 </button>
 
-                <button class="nav-link" data-page="akun-dokter" data-roles="administrator">
+                <button class="nav-link" data-page="akun-pengguna">
                     <span class="nav-icon" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                             <circle cx="9" cy="7.5" r="3"></circle>
                             <path d="M3.5 19v-1.4A4.6 4.6 0 0 1 8.1 13h1.8a4.6 4.6 0 0 1 4.6 4.6V19M18 8v6M15 11h6"></path>
                         </svg>
                     </span>
-                    <span class="nav-label">Akun Dokter</span>
+                    <span class="nav-label">Manajemen Pengguna</span>
                 </button>
 
-                <button class="nav-link" data-page="kunjungan" data-roles="pasien,administrator,petugas_pendaftaran,perawat,dokter,kepala_klinik">
+                <button class="nav-link" data-page="kunjungan">
                     <span class="nav-icon" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                             <rect x="4" y="5" width="16" height="16" rx="2"></rect>
@@ -263,7 +284,7 @@
                     <span class="nav-label">Kunjungan</span>
                 </button>
 
-                <button class="nav-link" data-page="pemeriksaan" data-roles="pasien,administrator,perawat,dokter,kepala_klinik">
+                <button class="nav-link" data-page="pemeriksaan">
                     <span class="nav-icon" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M7 3.5h8l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-10A1.5 1.5 0 0 1 6 20V5a1.5 1.5 0 0 1 1-1.5Z"></path>
@@ -273,7 +294,7 @@
                     <span class="nav-label">Pemeriksaan SOAP</span>
                 </button>
 
-                <button class="nav-link" data-page="resep" data-roles="pasien,administrator,dokter,apoteker,kepala_klinik">
+                <button class="nav-link" data-page="resep">
                     <span class="nav-icon" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M8.2 19.2a4.2 4.2 0 0 1-5.9-5.9l7-7a4.2 4.2 0 0 1 5.9 5.9l-7 7Z"></path>
@@ -283,17 +304,17 @@
                     <span class="nav-label">Resep Obat</span>
                 </button>
 
-                <button class="nav-link" data-page="diagnosis" data-roles="administrator,dokter,kepala_klinik">
+                <button class="nav-link" data-page="diagnosis">
                     <span class="nav-icon" aria-hidden="true">Dx</span>
                     <span class="nav-label">Diagnosis ICD-10</span>
                 </button>
 
-                <button class="nav-link" data-page="obat" data-roles="administrator,apoteker,kepala_klinik">
+                <button class="nav-link" data-page="obat">
                     <span class="nav-icon" aria-hidden="true">Rx</span>
                     <span class="nav-label">Manajemen Obat</span>
                 </button>
 
-                <button class="nav-link" data-page="laporan" data-roles="administrator,petugas_pendaftaran,kepala_klinik">
+                <button class="nav-link" data-page="laporan">
                     <span class="nav-icon" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M4 20.5h16M6.5 18V11M12 18V5M17.5 18v-4"></path>
@@ -302,7 +323,7 @@
                     <span class="nav-label">Laporan</span>
                 </button>
 
-                <button class="nav-link" data-page="satusehat" data-roles="administrator,kepala_klinik">
+                <button class="nav-link" data-page="satusehat">
                     <span class="nav-icon" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                             <path d="m9.5 14.5 5-5"></path>
@@ -385,7 +406,7 @@
                         </div>
                     </div>
 
-                    <div class="panel dashboard-table-panel">
+                    <div class="panel dashboard-table-panel" id="dashboard-table-panel">
                         <div class="table-header">
                             <div>
                                 <h3>Kunjungan Terbaru</h3>
@@ -560,29 +581,60 @@
                 </section>
 
                 <!-- AKUN DOKTER -->
-                <section id="akun-dokter" class="page">
+                <section id="akun-pengguna" class="page">
                     <div class="section-heading">
                         <div>
-                            <h2>Akun Dokter</h2>
-                            <p>Buat akun melalui Supabase Authentication, lalu tetapkan peran dokter melalui SQL Editor. Lihat petunjuk di Website/Backend/supabase.sql.</p>
+                            <h2>Manajemen Pengguna</h2>
+                            <p>Undang tenaga klinik, atur role, dan aktifkan atau nonaktifkan akses akun.</p>
                         </div>
                     </div>
 
-                    <div class="panel">
-                        <p>Akun dokter hanya dapat dibuat dan diberi peran oleh pengelola proyek Supabase.</p>
+                    <div class="panel" id="panel-form-akun-pengguna">
+                        <form id="form-akun-pengguna">
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label for="nama-akun-pengguna">Nama lengkap</label>
+                                    <input id="nama-akun-pengguna" name="name" type="text" maxlength="120" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="email-akun-pengguna">Email kerja</label>
+                                    <input id="email-akun-pengguna" name="email" type="email" autocomplete="email" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="role-akun-pengguna">Role</label>
+                                    <select id="role-akun-pengguna" name="role" required>
+                                        <option value="petugas_pendaftaran">Petugas Pendaftaran</option>
+                                        <option value="perawat">Perawat</option>
+                                        <option value="dokter">Dokter</option>
+                                        <option value="apoteker">Apoteker</option>
+                                        <option value="kepala_klinik">Kepala Klinik</option>
+                                        <option value="administrator">Administrator</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <button type="submit" class="btn-primary" id="undang-akun-pengguna">Kirim Undangan</button>
+                            <button type="button" class="btn-secondary" id="batal-edit-akun-pengguna" hidden>Batal Edit</button>
+                            <p id="akun-pengguna-status" role="status" aria-live="polite"></p>
+                        </form>
                     </div>
 
                     <div class="panel">
-                        <h3>Akun Dokter Terdaftar</h3>
+                        <div class="table-header">
+                            <h3>Semua Akun</h3>
+                            <button type="button" class="btn-secondary" id="muat-ulang-akun-pengguna">Muat Ulang</button>
+                        </div>
                         <div class="table-wrapper">
                             <table>
                                 <thead>
                                     <tr>
                                         <th>Nama</th>
                                         <th>Email</th>
+                                        <th>Role</th>
+                                        <th>Status</th>
+                                        <th>Aksi</th>
                                     </tr>
                                 </thead>
-                                <tbody id="tabel-akun-dokter"></tbody>
+                                <tbody id="tabel-akun-pengguna"></tbody>
                             </table>
                         </div>
                     </div>
@@ -919,12 +971,9 @@
 
                                 <div class="form-group">
                                     <label>Nama Obat</label>
-                                    <input
-                                        type="text"
-                                        id="nama-obat"
-                                        required
-                                        placeholder="Masukkan nama obat"
-                                    >
+                                    <select id="nama-obat" required>
+                                        <option value="">Pilih obat dari master obat</option>
+                                    </select>
                                 </div>
 
                                 <div class="form-group">
@@ -1020,7 +1069,7 @@
                         </div>
                         <div class="table-wrapper">
                             <table>
-                                <thead><tr><th>Pasien</th><th>Kode</th><th>Diagnosis</th><th>Kategori</th><th>Kunjungan</th></tr></thead>
+                                <thead><tr><th>Pasien</th><th>Kode</th><th>Diagnosis</th><th>Kategori</th><th>Kunjungan</th><th id="aksi-heading-diagnosis">Aksi</th></tr></thead>
                                 <tbody id="tabel-diagnosis"></tbody>
                             </table>
                         </div>
@@ -1032,20 +1081,51 @@
                     <div class="section-heading">
                         <div>
                             <h2>Manajemen Obat</h2>
-                            <p>Kelola stok obat, satuan, batas minimum, dan tanggal kedaluwarsa.</p>
+                            <p>Kelola persediaan, catat stok masuk dan keluar, serta pantau obat menipis atau kedaluwarsa.</p>
                         </div>
                     </div>
                     <div class="panel" id="panel-form-obat">
+                        <h3>Tambah Obat</h3>
+                        <p>Obat baru dimulai dengan stok nol. Catat stok awal pada formulir mutasi stok.</p>
                         <form id="form-obat">
                             <div class="form-grid">
                                 <div class="form-group"><label>Kode Obat</label><input type="text" id="kode-obat" required></div>
                                 <div class="form-group"><label>Nama Obat</label><input type="text" id="nama-medicine" required></div>
                                 <div class="form-group"><label>Satuan</label><input type="text" id="satuan-obat" value="tablet" required></div>
-                                <div class="form-group"><label>Stok</label><input type="number" id="stok-obat" min="0" required></div>
                                 <div class="form-group"><label>Stok Minimum</label><input type="number" id="stok-minimum" min="0" value="10" required></div>
                                 <div class="form-group"><label>Tanggal Kedaluwarsa</label><input type="date" id="expired-obat"></div>
                             </div>
-                            <button type="submit" class="btn-primary">Simpan Obat</button>
+                            <button type="submit" class="btn-primary">Tambah Obat</button>
+                        </form>
+                    </div>
+                    <div class="panel" id="panel-stok-obat">
+                        <h3>Catat Mutasi Stok</h3>
+                        <p>Setiap penambahan atau pengeluaran akan tercatat di riwayat. Stok tidak dapat menjadi negatif.</p>
+                        <form id="form-stok-obat">
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label for="obat-mutasi-stok">Obat</label>
+                                    <select id="obat-mutasi-stok" required>
+                                        <option value="">Pilih obat</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="jenis-mutasi-stok">Jenis Mutasi</label>
+                                    <select id="jenis-mutasi-stok" required>
+                                        <option value="Masuk">Stok Masuk</option>
+                                        <option value="Keluar">Stok Keluar</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="jumlah-mutasi-stok">Jumlah</label>
+                                    <input id="jumlah-mutasi-stok" type="number" min="1" step="1" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="catatan-mutasi-stok">Catatan</label>
+                                    <input id="catatan-mutasi-stok" type="text" maxlength="300" placeholder="Contoh: penerimaan pemasok">
+                                </div>
+                            </div>
+                            <button type="submit" class="btn-primary" id="submit-mutasi-stok">Simpan Mutasi</button>
                         </form>
                     </div>
                     <div class="panel">
@@ -1054,6 +1134,15 @@
                             <table>
                                 <thead><tr><th>Kode</th><th>Nama</th><th>Satuan</th><th>Stok</th><th>Kedaluwarsa</th><th>Status</th></tr></thead>
                                 <tbody id="tabel-obat"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="panel">
+                        <h3>Riwayat Mutasi Stok</h3>
+                        <div class="table-wrapper">
+                            <table>
+                                <thead><tr><th>Waktu</th><th>Obat</th><th>Jenis</th><th>Jumlah</th><th>Catatan</th></tr></thead>
+                                <tbody id="tabel-mutasi-stok"></tbody>
                             </table>
                         </div>
                     </div>
@@ -1172,6 +1261,6 @@
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js?v=20261207-supabase"></script>
-    <script src="script.js?v=20261209-login-flow-v2"></script>
+    <script src="script.js?v=20261211-login-flow"></script>
 </body>
 </html>

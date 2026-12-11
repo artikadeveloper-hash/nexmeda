@@ -13,41 +13,30 @@ let polis = [];
 let auditLogs = [];
 let triageRecords = [];
 let akunDokter = [];
+let akunPengguna = [];
+let dashboardSummary = null;
+let medicineStockMovements = [];
 const konfigurasiSupabase = window.NEXMEDA_SUPABASE_CONFIG;
-const kunciIngatSesi = "nexmeda-remember-session";
-if (window.localStorage.getItem(kunciIngatSesi) === null) {
-    window.localStorage.setItem(kunciIngatSesi, "true");
+const rememberMe = document.getElementById("remember-me");
+if (rememberMe) {
+    rememberMe.checked = true;
 }
-const penyimpananSesiSupabase = {
-    getItem: async function(kunci) {
-        const utama = window.localStorage.getItem(kunciIngatSesi) === "true"
-            ? window.localStorage
-            : window.sessionStorage;
-        const cadangan = utama === window.localStorage ? window.sessionStorage : window.localStorage;
-        const nilaiUtama = utama.getItem(kunci);
-        const nilai = nilaiUtama === null ? cadangan.getItem(kunci) : nilaiUtama;
-        if (nilai !== null) {
-            utama.setItem(kunci, nilai);
-            cadangan.removeItem(kunci);
-        }
-        return nilai;
+const authStorage = {
+    getItem: key => window.localStorage.getItem(key) || window.sessionStorage.getItem(key),
+    setItem: (key, value) => {
+        const primary = rememberMe && rememberMe.checked ? window.localStorage : window.sessionStorage;
+        const secondary = primary === window.localStorage ? window.sessionStorage : window.localStorage;
+        secondary.removeItem(key);
+        primary.setItem(key, value);
     },
-    setItem: async function(kunci, nilai) {
-        const utama = window.localStorage.getItem(kunciIngatSesi) === "true"
-            ? window.localStorage
-            : window.sessionStorage;
-        const cadangan = utama === window.localStorage ? window.sessionStorage : window.localStorage;
-        utama.setItem(kunci, nilai);
-        cadangan.removeItem(kunci);
-    },
-    removeItem: async function(kunci) {
-        window.localStorage.removeItem(kunci);
-        window.sessionStorage.removeItem(kunci);
+    removeItem: key => {
+        window.localStorage.removeItem(key);
+        window.sessionStorage.removeItem(key);
     }
 };
 const supabaseClient = window.supabase && konfigurasiSupabase
     ? window.supabase.createClient(konfigurasiSupabase.url, konfigurasiSupabase.publishableKey, {
-        auth: { storage: penyimpananSesiSupabase }
+        auth: { storage: authStorage }
     })
     : null;
 const snapshotData = {
@@ -267,10 +256,10 @@ function simpanData() {
     };
     const tugasSimpan = antreanSimpan.then(async function () {
         const daftar = [
-            { kunci: "pasien", data: dataSaatSimpan.pasien, bolehSimpan: ["petugas","petugas_pendaftaran","administrator"].includes(peran) },
-            { kunci: "kunjungan", data: dataSaatSimpan.kunjungan, bolehSimpan: ["petugas","petugas_pendaftaran","administrator","perawat"].includes(peran) },
-            { kunci: "pemeriksaan", data: dataSaatSimpan.pemeriksaan, bolehSimpan: peran === "dokter" },
-            { kunci: "resep", data: dataSaatSimpan.resep, bolehSimpan: peran === "dokter" }
+            { kunci: "pasien", data: dataSaatSimpan.pasien, bolehSimpan: memilikiIzin("patients:manage") },
+            { kunci: "kunjungan", data: dataSaatSimpan.kunjungan, bolehSimpan: memilikiIzin("visits:manage") },
+            { kunci: "pemeriksaan", data: dataSaatSimpan.pemeriksaan, bolehSimpan: memilikiIzin("examinations:write") },
+            { kunci: "resep", data: dataSaatSimpan.resep, bolehSimpan: memilikiIzin("prescriptions:write") }
         ];
 
         for (const tabel of daftar) {
@@ -315,39 +304,53 @@ async function ambilSemuaBaris(namaTabel) {
 }
 
 async function muatDataSupabase() {
-    const [barisPasien, barisKunjungan, barisPemeriksaan, barisResep] = await Promise.all([
-        ambilSemuaBaris("patients"),
-        ambilSemuaBaris("visits"),
-        ambilSemuaBaris("examinations"),
-        ambilSemuaBaris("prescriptions")
-    ]);
+    const tableAccess = {
+        pasien: ["patients", "visits", "examinations", "prescriptions", "diagnoses", "triage_records"],
+        administrator: ["audit_logs"],
+        petugas_pendaftaran: ["patients", "visits", "polis"],
+        perawat: ["patients", "visits", "triage_records", "polis"],
+        dokter: ["patients", "visits", "examinations", "prescriptions", "diagnoses", "triage_records", "medicines", "polis"],
+        apoteker: ["prescriptions", "medicines", "medicine_stock_movements"],
+        kepala_klinik: []
+    }[sesiAktif.role] || [];
 
-    pasien = barisPasien.map(pemetaanTabel.pasien.dariBaris);
-    kunjungan = barisKunjungan.map(pemetaanTabel.kunjungan.dariBaris);
-    pemeriksaan = barisPemeriksaan.map(pemetaanTabel.pemeriksaan.dariBaris);
-    resep = barisResep.map(pemetaanTabel.resep.dariBaris);
+    const tableAssign = {
+        patients: data => { pasien = data.map(pemetaanTabel.pasien.dariBaris); },
+        visits: data => { kunjungan = data.map(pemetaanTabel.kunjungan.dariBaris); },
+        examinations: data => { pemeriksaan = data.map(pemetaanTabel.pemeriksaan.dariBaris); },
+        prescriptions: data => { resep = data.map(pemetaanTabel.resep.dariBaris); },
+        diagnoses: data => { diagnoses = data; },
+        medicines: data => { medicines = data; },
+        polis: data => { polis = data; },
+        audit_logs: data => { auditLogs = data; },
+        triage_records: data => { triageRecords = data; },
+        medicine_stock_movements: data => { medicineStockMovements = data; }
+    };
+    const allTables = Object.keys(tableAssign);
+    for (const tableName of allTables) {
+        if (tableAccess.includes(tableName)) {
+            const rows = tableName === "audit_logs"
+                ? cekHasilSupabase(await supabaseClient
+                    .from(tableName)
+                    .select("id,user_name,action,table_name,record_id,created_at")
+                    .order("created_at", { ascending: false })
+                    .limit(10))
+                : tableName === "medicine_stock_movements"
+                    ? cekHasilSupabase(await supabaseClient
+                        .from(tableName)
+                        .select("id,medicine_id,jenis,jumlah,prescription_id,catatan,created_at")
+                        .order("created_at", { ascending: false })
+                        .limit(100))
+                : await ambilSemuaBaris(tableName);
+            tableAssign[tableName](rows);
+        } else {
+            tableAssign[tableName]([]);
+        }
+    }
 
-    for (const tabel of [
-        { nama: "diagnoses", assign: data => { diagnoses = data; } },
-        { nama: "medicines", assign: data => { medicines = data; } },
-        { nama: "polis", assign: data => { polis = data; } },
-        { nama: "audit_logs", assign: data => { auditLogs = data; } },
-        { nama: "triage_records", assign: data => { triageRecords = data; } }
-    ]) {
-        if (tabel.nama === "audit_logs" && !["administrator","kepala_klinik"].includes(sesiAktif.role)) {
-            auditLogs = [];
-            continue;
-        }
-        if (tabel.nama === "triage_records" &&
-            !["administrator","perawat","dokter","kepala_klinik","pasien"].includes(sesiAktif.role)) {
-            triageRecords = [];
-            continue;
-        }
-        try {
-            tabel.assign(await ambilSemuaBaris(tabel.nama));
-        } catch (kesalahan) {
-            console.warn("Tabel pendukung belum tersedia:", tabel.nama, kesalahan.message);
-        }
+    dashboardSummary = null;
+    if (memilikiIzin("reports:summary")) {
+        dashboardSummary = cekHasilSupabase(await supabaseClient.rpc("clinic_dashboard_summary"));
     }
 
     Object.keys(snapshotData).forEach(kunci => {
@@ -359,11 +362,12 @@ async function muatDataSupabase() {
         }[kunci]));
     });
 
-    if (["petugas","petugas_pendaftaran","perawat","administrator","kepala_klinik"].includes(sesiAktif.role)) {
+    if (sesiAktif.role === "petugas_pendaftaran") {
         akunDokter = cekHasilSupabase(await supabaseClient
             .from("profiles")
             .select("id,nama,email")
             .eq("role", "dokter")
+            .eq("aktif", true)
             .order("nama"));
     } else {
         akunDokter = [];
@@ -448,25 +452,12 @@ const appContainer = document.getElementById("app-container");
 const loginEmail = document.getElementById("login-email");
 const loginPassword = document.getElementById("login-password");
 const loginError = document.getElementById("login-error");
-const loginForm = document.getElementById("login-form");
-const patientSignupForm = document.getElementById("patient-signup-form");
-const passwordResetForm = document.getElementById("password-reset-form");
-const loginStatus = document.getElementById("login-status");
-const rememberSession = document.getElementById("remember-session");
-const authTitle = document.getElementById("auth-title");
-const authSubtitle = document.getElementById("auth-subtitle");
-let authFormMode = "login";
-let authSwitchTimer = null;
-let sedangPulihkanKataSandi =
-    new URLSearchParams(window.location.hash.slice(1)).get("type") === "recovery";
-
-rememberSession.checked = window.localStorage.getItem(kunciIngatSesi) === "true";
 
 const namaHalaman = {
     dashboard: "Dashboard",
     pasien: "Data Pasien",
     pendaftaran: "Pendaftaran Pasien",
-    "akun-dokter": "Akun Dokter",
+    "akun-pengguna": "Manajemen Pengguna",
     kunjungan: "Data Kunjungan",
     pemeriksaan: "Pemeriksaan SOAP",
     resep: "Resep Obat",
@@ -476,83 +467,118 @@ const namaHalaman = {
     satusehat: "Integrasi SATUSEHAT"
 };
 
-const namaPeran = {
-    pasien: "Pasien",
-    administrator: "Administrator",
-    petugas_pendaftaran: "Petugas Pendaftaran",
-    perawat: "Perawat",
-    dokter: "Dokter",
-    apoteker: "Apoteker",
-    kepala_klinik: "Kepala Klinik",
-    petugas: "Petugas (Lama)"
-};
+const konfigurasiPeran = Object.freeze({
+    pasien: {
+        label: "Pasien",
+        pages: ["dashboard", "pasien", "kunjungan", "pemeriksaan", "resep"],
+        permissions: ["records:self"],
+        stats: ["pasien", "kunjungan", "pemeriksaan", "resep"],
+        showRecentVisits: true,
+        dashboardTitle: nama => "Halo, " + nama,
+        dashboardDescription: "Pantau kunjungan, catatan pemeriksaan, dan resep yang tercatat untuk akun Anda."
+    },
+    administrator: {
+        label: "Administrator",
+        pages: ["dashboard", "akun-pengguna", "laporan", "satusehat"],
+        permissions: ["users:manage", "reports:summary", "data:import", "integration:manage"],
+        stats: ["pasien", "kunjungan", "pemeriksaan", "resep"],
+        showRecentVisits: false,
+        dashboardTitle: "Dashboard Administrator",
+        dashboardDescription: "Kelola akun, konfigurasi akses, dan pantau status sistem."
+    },
+    petugas_pendaftaran: {
+        label: "Petugas Pendaftaran",
+        pages: ["dashboard", "pasien", "pendaftaran", "kunjungan", "laporan"],
+        permissions: ["patients:manage", "visits:manage", "visits:status", "reports:operational", "data:import", "workflow:overview"],
+        stats: ["pasien", "kunjungan"],
+        showRecentVisits: true,
+        dashboardTitle: "Dashboard Pendaftaran",
+        dashboardDescription: "Kelola identitas pasien, pendaftaran, dan antrean kunjungan."
+    },
+    perawat: {
+        label: "Perawat",
+        pages: ["dashboard", "pasien", "kunjungan", "pemeriksaan"],
+        permissions: ["patients:active-read", "visits:active-read", "visits:status", "triage:write", "workflow:overview"],
+        stats: ["kunjungan", "pemeriksaan"],
+        showRecentVisits: true,
+        dashboardTitle: "Dashboard Perawat",
+        dashboardDescription: "Tinjau antrean aktif dan catat pemeriksaan awal pasien."
+    },
+    dokter: {
+        label: "Dokter",
+        pages: ["dashboard", "pasien", "kunjungan", "pemeriksaan", "diagnosis", "resep"],
+        permissions: [
+            "patients:assigned-read", "visits:assigned-read", "visits:status",
+            "examinations:write", "diagnoses:write", "prescriptions:write",
+            "medicines:read"
+        ],
+        stats: ["pasien", "kunjungan", "pemeriksaan", "resep"],
+        showRecentVisits: true,
+        dashboardTitle: "Dashboard Dokter",
+        dashboardDescription: "Tinjau kunjungan yang ditugaskan dan dokumentasikan pelayanan klinis."
+    },
+    apoteker: {
+        label: "Apoteker",
+        pages: ["dashboard", "resep", "obat"],
+        permissions: ["prescriptions:dispense", "medicines:manage", "medicines:read"],
+        stats: ["resep"],
+        showRecentVisits: false,
+        dashboardTitle: "Dashboard Apotek",
+        dashboardDescription: "Proses resep, catat penyerahan obat, dan pantau persediaan."
+    },
+    kepala_klinik: {
+        label: "Kepala Klinik",
+        pages: ["dashboard", "laporan"],
+        permissions: ["reports:summary"],
+        stats: ["pasien", "kunjungan", "pemeriksaan", "resep"],
+        showRecentVisits: false,
+        dashboardTitle: "Dashboard Kepala Klinik",
+        dashboardDescription: "Pantau indikator layanan klinik melalui ringkasan agregat."
+    }
+});
 
-const halamanPeran = {
-    pasien: ["dashboard", "pasien", "kunjungan", "pemeriksaan", "resep"],
-    administrator: ["dashboard", "pasien", "pendaftaran", "akun-dokter", "kunjungan", "pemeriksaan", "diagnosis", "resep", "obat", "laporan", "satusehat"],
-    petugas_pendaftaran: ["dashboard", "pasien", "pendaftaran", "kunjungan", "laporan"],
-    perawat: ["dashboard", "pasien", "kunjungan", "pemeriksaan"],
-    dokter: ["dashboard", "pasien", "kunjungan", "pemeriksaan", "diagnosis", "resep"],
-    apoteker: ["dashboard", "resep", "obat"],
-    kepala_klinik: ["dashboard", "pasien", "kunjungan", "pemeriksaan", "diagnosis", "resep", "obat", "laporan", "satusehat"],
-    petugas: ["dashboard", "pasien", "pendaftaran", "akun-dokter", "kunjungan", "laporan", "satusehat"]
+const izinKelola = {
+    pasien: "patients:manage",
+    kunjungan: "visits:manage",
+    soap: "examinations:write",
+    triage: "triage:write",
+    resep: "prescriptions:write",
+    diagnosis: "diagnoses:write",
+    obat: "medicines:manage",
+    "status-antrean": "visits:status"
 };
 
 function peranTermasuk(...peran) {
     return !!sesiAktif && peran.includes(sesiAktif.role);
 }
 
-function aturHalamanAuth() {
-    gantiFormAuth("login", true);
+function memilikiIzin(izin) {
+    return !!sesiAktif &&
+        !!konfigurasiPeran[sesiAktif.role] &&
+        konfigurasiPeran[sesiAktif.role].permissions.includes(izin);
 }
 
-function gantiFormAuth(mode, langsung) {
-    const formAuth = {
-        login: loginForm,
-        signup: patientSignupForm,
-        reset: passwordResetForm
+function tampilkanFormAuth(formAktif) {
+    const forms = {
+        login: document.getElementById("login-form"),
+        signup: document.getElementById("patient-signup-form"),
+        forgot: document.getElementById("forgot-password-form"),
+        recovery: document.getElementById("recovery-form")
     };
-    const formMasukTujuan = formAuth[mode];
-    if (!formMasukTujuan) {
-        throw new Error("Mode autentikasi tidak dikenal: " + mode);
-    }
-    const formKeluar = formAuth[authFormMode];
-    const formMasuk = mode === "login";
-    if (authFormMode === mode && !formMasukTujuan.hidden) return;
+    const headings = {
+        login: ["Selamat Datang di NEXMEDA", "Silakan masuk untuk melanjutkan."],
+        signup: ["Daftar Akun Pasien", "Lengkapi data diri untuk membuat akun pasien."],
+        forgot: ["Lupa Sandi?", "Kami akan mengirim tautan pemulihan ke email Anda."],
+        recovery: ["Buat Sandi Baru", "Pilih sandi baru untuk mengamankan akun Anda."]
+    };
+    Object.keys(forms).forEach(key => { forms[key].hidden = key !== formAktif; });
+    document.getElementById("auth-title").textContent = headings[formAktif][0];
+    document.getElementById("auth-subtitle").textContent = headings[formAktif][1];
+    document.getElementById("auth-panel").scrollTop = 0;
+}
 
-    if (mode === "login") {
-        window.scrollTo(0, 0);
-    }
-    window.clearTimeout(authSwitchTimer);
-    authFormMode = mode;
-    authTitle.textContent = mode === "login"
-        ? "Selamat Datang di NEXMEDA"
-        : mode === "signup" ? "Daftar Akun Pasien" : "Atur Ulang Kata Sandi";
-    authSubtitle.textContent = mode === "login"
-        ? "Silakan masuk untuk melanjutkan."
-        : mode === "signup"
-            ? "Isi data diri untuk membuat akun dan membuka dashboard pasien."
-            : "Buat kata sandi baru untuk akun Anda.";
-
-    if (langsung || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        formKeluar.hidden = true;
-        formKeluar.classList.remove("auth-form-exiting");
-        formMasukTujuan.hidden = false;
-        formMasukTujuan.classList.remove("auth-form-entering");
-        return;
-    }
-
-    formKeluar.classList.add("auth-form-exiting");
-    authSwitchTimer = window.setTimeout(function() {
-        formKeluar.hidden = true;
-        formKeluar.classList.remove("auth-form-exiting");
-        formMasukTujuan.hidden = false;
-        formMasukTujuan.classList.add("auth-form-entering");
-        void formMasukTujuan.offsetWidth;
-        window.requestAnimationFrame(function() {
-            formMasukTujuan.classList.remove("auth-form-entering");
-        });
-    }, 180);
+function aturHalamanAuth() {
+    tampilkanFormAuth("login");
 }
 
 function tampilkanLoginError(pesan) {
@@ -560,10 +586,50 @@ function tampilkanLoginError(pesan) {
     loginError.hidden = false;
 }
 
+function aturLoadingTombol(tombol, sedangMemuat, labelMemuat) {
+    const teks = tombol.querySelector(".button-label");
+    if (sedangMemuat) {
+        if (teks) {
+            tombol.dataset.labelIdle = teks.textContent;
+            teks.textContent = labelMemuat;
+        }
+        tombol.classList.add("is-loading");
+        tombol.disabled = true;
+        tombol.setAttribute("aria-busy", "true");
+        return;
+    }
+    if (teks && tombol.dataset.labelIdle) {
+        teks.textContent = tombol.dataset.labelIdle;
+    }
+    tombol.classList.remove("is-loading");
+    tombol.disabled = false;
+    tombol.removeAttribute("aria-busy");
+}
+
+function transisiKeDashboard() {
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    appContainer.hidden = false;
+    aturTampilanPeran();
+    bukaHalaman("dashboard");
+    if (reduceMotion) {
+        loginScreen.hidden = true;
+        return;
+    }
+
+    appContainer.classList.remove("dashboard-enter");
+    loginScreen.classList.add("is-exiting");
+    window.requestAnimationFrame(() => appContainer.classList.add("dashboard-enter"));
+    window.setTimeout(() => {
+        loginScreen.hidden = true;
+        loginScreen.classList.remove("is-exiting");
+        appContainer.classList.remove("dashboard-enter");
+    }, 420);
+}
+
 document.getElementById("login-form").addEventListener("submit", async function (event) {
     event.preventDefault();
     loginError.hidden = true;
-    loginStatus.hidden = true;
+    document.getElementById("login-status").hidden = true;
 
     if (!supabaseClient) {
         tampilkanLoginError("Konfigurasi Supabase atau library Supabase belum tersedia.");
@@ -573,12 +639,8 @@ document.getElementById("login-form").addEventListener("submit", async function 
     const email = loginEmail.value.trim().toLowerCase();
     const password = loginPassword.value;
     const tombolMasuk = this.querySelector('button[type="submit"]');
-    const ingatSesi = rememberSession.checked;
-    tombolMasuk.disabled = true;
-    tombolMasuk.setAttribute("aria-busy", "true");
-    rememberSession.disabled = true;
+    aturLoadingTombol(tombolMasuk, true, "Memeriksa akun...");
     try {
-        window.localStorage.setItem(kunciIngatSesi, ingatSesi ? "true" : "false");
         const hasil = cekHasilSupabase(await supabaseClient.auth.signInWithPassword({
             email: email,
             password: password
@@ -587,75 +649,21 @@ document.getElementById("login-form").addEventListener("submit", async function 
     } catch (kesalahan) {
         tampilkanLoginError(pesanKesalahanAuth(kesalahan));
     } finally {
-        tombolMasuk.disabled = false;
-        tombolMasuk.setAttribute("aria-busy", "false");
-        rememberSession.disabled = false;
+        aturLoadingTombol(tombolMasuk, false);
     }
 });
-
-rememberSession.addEventListener("change", function() {
-    window.localStorage.setItem(kunciIngatSesi, this.checked ? "true" : "false");
-});
-
-document.getElementById("toggle-login-password").addEventListener("click", function() {
-    const tampilkan = loginPassword.type === "password";
-    loginPassword.type = tampilkan ? "text" : "password";
-    this.setAttribute("aria-pressed", tampilkan ? "true" : "false");
-    this.setAttribute("aria-label", tampilkan ? "Sembunyikan kata sandi" : "Tampilkan kata sandi");
-});
-
-document.getElementById("forgot-password").addEventListener("click", async function() {
-    loginError.hidden = true;
-    loginStatus.hidden = true;
-    const email = loginEmail.value.trim().toLowerCase();
-    if (!email || !loginEmail.checkValidity()) {
-        tampilkanLoginError("Masukkan alamat email yang valid untuk menerima tautan reset kata sandi.");
-        loginEmail.focus({ preventScroll: true });
-        return;
-    }
-    if (!supabaseClient) {
-        tampilkanLoginError("Konfigurasi Supabase atau library Supabase belum tersedia.");
-        return;
-    }
-
-    this.disabled = true;
-    try {
-        cekHasilSupabase(await supabaseClient.auth.resetPasswordForEmail(email, {
-            redirectTo: window.location.href
-        }));
-        loginStatus.textContent = "Jika email tersebut terdaftar, tautan reset kata sandi akan dikirim.";
-        loginStatus.hidden = false;
-    } catch (kesalahan) {
-        tampilkanLoginError(pesanKesalahanAuth(kesalahan));
-    } finally {
-        this.disabled = false;
-    }
-});
-
-if (supabaseClient) {
-    supabaseClient.auth.onAuthStateChange(function(event) {
-        if (event === "PASSWORD_RECOVERY") {
-            sedangPulihkanKataSandi = true;
-            sesiAktif = null;
-            appContainer.hidden = true;
-            loginScreen.hidden = false;
-            loginStatus.hidden = true;
-            gantiFormAuth("reset", true);
-        }
-    });
-}
 
 async function mulaiSesi(user) {
     const profil = cekHasilSupabase(await supabaseClient
         .from("profiles")
-        .select("id,email,nama,role,patient_id")
+        .select("id,email,nama,role,patient_id,aktif")
         .eq("id", user.id)
         .single());
-    if (sedangPulihkanKataSandi) {
-        return;
-    }
-    if (!halamanPeran[profil.role]) {
+    if (!konfigurasiPeran[profil.role]) {
         throw new Error("Peran akun tidak valid. Hubungi pengelola Supabase.");
+    }
+    if (profil.aktif === false) {
+        throw new Error("Akun ini sudah dinonaktifkan. Hubungi administrator klinik.");
     }
     if (profil.role === "pasien" && profil.patient_id === null) {
         throw new Error("Akun pasien belum terhubung ke data pasien. Hubungi petugas klinik.");
@@ -670,10 +678,7 @@ async function mulaiSesi(user) {
     };
 
     await muatDataSupabase();
-    if (sedangPulihkanKataSandi) {
-        return;
-    }
-    if (["petugas","petugas_pendaftaran","administrator"].includes(sesiAktif.role)) {
+    if (memilikiIzin("data:import")) {
         try {
             await imporDataLokalJikaKosong();
         } catch (kesalahan) {
@@ -684,36 +689,12 @@ async function mulaiSesi(user) {
         }
     }
 
-    appContainer.hidden = false;
     document.getElementById("profile-name").textContent = sesiAktif.nama;
-    document.getElementById("profile-role").textContent = namaPeran[sesiAktif.role];
-    aturTampilanPeran();
-    bukaHalaman("dashboard");
+    document.getElementById("profile-role").textContent = konfigurasiPeran[sesiAktif.role].label;
     transisiKeDashboard();
 }
 
-function transisiKeDashboard() {
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    loginScreen.hidden = false;
-    loginScreen.classList.add("is-leaving");
-    appContainer.classList.remove("is-entering");
-    void appContainer.offsetWidth;
-    appContainer.classList.add("is-entering");
-
-    window.setTimeout(function() {
-        loginScreen.hidden = true;
-        loginScreen.classList.remove("is-leaving");
-    }, reducedMotion ? 0 : 360);
-    window.setTimeout(function() {
-        appContainer.classList.remove("is-entering");
-    }, reducedMotion ? 0 : 560);
-}
-
 async function pulihkanSesi() {
-    if (sedangPulihkanKataSandi) {
-        gantiFormAuth("reset", true);
-        return;
-    }
     aturHalamanAuth();
     if (!supabaseClient) {
         tampilkanLoginError("Konfigurasi Supabase atau library Supabase belum tersedia.");
@@ -722,12 +703,13 @@ async function pulihkanSesi() {
 
     try {
         const hasil = cekHasilSupabase(await supabaseClient.auth.getSession());
-        if (sedangPulihkanKataSandi) {
-            gantiFormAuth("reset", true);
-            return;
-        }
         if (hasil.session) {
-            await mulaiSesi(hasil.session.user);
+            const type = new URLSearchParams(window.location.hash.slice(1)).get("type");
+            if (type === "recovery") {
+                tampilkanFormAuth("recovery");
+            } else {
+                await mulaiSesi(hasil.session.user);
+            }
         }
     } catch (kesalahan) {
         tampilkanLoginError(kesalahan.message || "Sesi Supabase gagal dipulihkan.");
@@ -758,8 +740,6 @@ async function keluarSesi() {
     loginScreen.hidden = false;
     document.getElementById("login-form").reset();
     document.getElementById("patient-signup-form").reset();
-    document.getElementById("patient-signup-form").hidden = true;
-    document.getElementById("login-form").hidden = false;
     document.getElementById("login-status").hidden = true;
     loginError.hidden = true;
     aturHalamanAuth();
@@ -770,86 +750,114 @@ document.getElementById("logout-btn").addEventListener("click", function () {
 });
 
 document.getElementById("show-patient-signup").addEventListener("click", function () {
-    loginError.hidden = true;
-    loginStatus.hidden = true;
     document.getElementById("signup-error").hidden = true;
-    gantiFormAuth("signup", false);
+    tampilkanFormAuth("signup");
 });
 
 document.getElementById("back-to-login").addEventListener("click", function () {
-    patientSignupForm.reset();
+    document.getElementById("patient-signup-form").reset();
     document.getElementById("signup-error").hidden = true;
-    gantiFormAuth("login", false);
+    tampilkanFormAuth("login");
 });
 
-document.getElementById("back-from-password-reset").addEventListener("click", async function() {
-    const error = document.getElementById("password-reset-error");
-    error.hidden = true;
-    this.disabled = true;
-    try {
-        if (supabaseClient) {
-            const hasilKeluar = await supabaseClient.auth.signOut();
-            if (hasilKeluar.error) {
-                throw hasilKeluar.error;
-            }
-        }
-        sedangPulihkanKataSandi = false;
-        window.history.replaceState(null, "", window.location.pathname + window.location.search);
-        passwordResetForm.reset();
-        gantiFormAuth("login", false);
-    } catch (kesalahan) {
-        error.textContent = "Sesi pemulihan belum dapat ditutup: " + pesanKesalahanAuth(kesalahan);
-        error.hidden = false;
-    } finally {
-        this.disabled = false;
-    }
+document.getElementById("show-forgot-password").addEventListener("click", function () {
+    document.getElementById("forgot-error").hidden = true;
+    document.getElementById("forgot-status").hidden = true;
+    document.getElementById("forgot-email").value = loginEmail.value.trim();
+    tampilkanFormAuth("forgot");
 });
 
-passwordResetForm.addEventListener("submit", async function(event) {
+document.querySelectorAll("[data-back-to-login]").forEach(button => {
+    button.addEventListener("click", () => tampilkanFormAuth("login"));
+});
+
+document.querySelectorAll("[data-password-toggle]").forEach(button => {
+    button.addEventListener("click", function () {
+        const input = document.getElementById(this.dataset.passwordToggle);
+        const tampilkan = input.type === "password";
+        input.type = tampilkan ? "text" : "password";
+        this.setAttribute("aria-pressed", String(tampilkan));
+        this.setAttribute("aria-label", tampilkan ? "Sembunyikan sandi" : "Tampilkan sandi");
+    });
+});
+
+document.getElementById("forgot-password-form").addEventListener("submit", async function (event) {
     event.preventDefault();
-    const error = document.getElementById("password-reset-error");
-    const sandi = document.getElementById("reset-password").value;
-    const konfirmasi = document.getElementById("reset-password-confirm").value;
+    const error = document.getElementById("forgot-error");
+    const status = document.getElementById("forgot-status");
     error.hidden = true;
-
-    if (sandi.length < 8 || sandi !== konfirmasi) {
-        error.textContent = sandi !== konfirmasi
-            ? "Kata sandi dan konfirmasi kata sandi tidak sama."
-            : "Kata sandi harus memiliki minimal 8 karakter.";
-        error.hidden = false;
-        return;
-    }
+    status.hidden = true;
     if (!supabaseClient) {
-        error.textContent = "Konfigurasi Supabase atau library Supabase belum tersedia.";
+        error.textContent = "Konfigurasi Supabase belum tersedia.";
         error.hidden = false;
         return;
     }
 
-    const tombolSimpan = this.querySelector('button[type="submit"]');
-    tombolSimpan.disabled = true;
-    tombolSimpan.setAttribute("aria-busy", "true");
+    const submit = this.querySelector('button[type="submit"]');
+    aturLoadingTombol(submit, true, "Mengirim tautan...");
     try {
-        cekHasilSupabase(await supabaseClient.auth.updateUser({ password: sandi }));
-        sedangPulihkanKataSandi = false;
-        const hasilKeluar = await supabaseClient.auth.signOut();
-        if (hasilKeluar.error) {
-            error.textContent = "Kata sandi berhasil diperbarui, tetapi sesi pemulihan belum dapat ditutup. Muat ulang halaman sebelum masuk.";
-            error.hidden = false;
-            return;
-        }
-        window.history.replaceState(null, "", window.location.pathname + window.location.search);
-        this.reset();
-        gantiFormAuth("login", false);
-        loginStatus.textContent = "Kata sandi berhasil diperbarui. Silakan masuk menggunakan kata sandi baru.";
-        loginStatus.hidden = false;
+        const redirectUrl = new URL(window.location.pathname, window.location.origin).toString();
+        cekHasilSupabase(await supabaseClient.auth.resetPasswordForEmail(
+            document.getElementById("forgot-email").value.trim().toLowerCase(),
+            { redirectTo: redirectUrl }
+        ));
+        status.textContent = "Jika alamat email terdaftar, tautan pemulihan akan segera dikirim.";
+        status.hidden = false;
     } catch (kesalahan) {
         error.textContent = pesanKesalahanAuth(kesalahan);
         error.hidden = false;
     } finally {
-        tombolSimpan.disabled = false;
-        tombolSimpan.setAttribute("aria-busy", "false");
+        aturLoadingTombol(submit, false);
     }
 });
+
+document.getElementById("recovery-form").addEventListener("submit", async function (event) {
+    event.preventDefault();
+    const error = document.getElementById("recovery-error");
+    error.hidden = true;
+    const password = document.getElementById("recovery-password").value;
+    const confirmation = document.getElementById("recovery-password-confirm").value;
+    if (password.length < 8 || password !== confirmation) {
+        error.textContent = password !== confirmation
+            ? "Sandi baru dan konfirmasi tidak sama."
+            : "Sandi baru harus memiliki minimal 8 karakter.";
+        error.hidden = false;
+        return;
+    }
+
+    const submit = this.querySelector('button[type="submit"]');
+    aturLoadingTombol(submit, true, "Menyimpan sandi...");
+    try {
+        cekHasilSupabase(await supabaseClient.auth.updateUser({ password: password }));
+        const user = cekHasilSupabase(await supabaseClient.auth.getUser());
+        cekHasilSupabase(await supabaseClient.auth.signOut());
+        if (user.user && user.user.email) {
+            loginEmail.value = user.user.email;
+        }
+        this.reset();
+        window.history.replaceState({}, document.title, window.location.pathname);
+        tampilkanFormAuth("login");
+        document.getElementById("login-status").textContent = "Sandi berhasil diperbarui. Silakan masuk dengan sandi baru.";
+        document.getElementById("login-status").hidden = false;
+    } catch (kesalahan) {
+        error.textContent = "Sandi belum dapat diperbarui: " + (kesalahan.message || "Kesalahan tidak diketahui.");
+        error.hidden = false;
+    } finally {
+        aturLoadingTombol(submit, false);
+    }
+});
+
+if (supabaseClient) {
+    supabaseClient.auth.onAuthStateChange(function (event) {
+        if (event === "PASSWORD_RECOVERY") {
+            window.setTimeout(function () {
+                loginScreen.hidden = false;
+                appContainer.hidden = true;
+                tampilkanFormAuth("recovery");
+            }, 0);
+        }
+    });
+}
 
 document.getElementById("patient-signup-form").addEventListener("submit", async function (event) {
     event.preventDefault();
@@ -885,8 +893,7 @@ document.getElementById("patient-signup-form").addEventListener("submit", async 
     }
 
     const tombolDaftar = this.querySelector('button[type="submit"]');
-    tombolDaftar.disabled = true;
-    tombolDaftar.setAttribute("aria-busy", "true");
+    aturLoadingTombol(tombolDaftar, true, "Membuat akun...");
     try {
         const hasil = cekHasilSupabase(await supabaseClient.auth.signUp({
             email: email,
@@ -911,41 +918,172 @@ document.getElementById("patient-signup-form").addEventListener("submit", async 
             await mulaiSesi(hasil.user);
         } else {
             this.reset();
-            gantiFormAuth("login", false);
-            loginStatus.textContent =
+            tampilkanFormAuth("login");
+            document.getElementById("login-status").textContent =
                 "Pendaftaran berhasil. Konfirmasi email Anda, lalu masuk dengan akun tersebut.";
-            loginStatus.hidden = false;
+            document.getElementById("login-status").hidden = false;
         }
     } catch (kesalahan) {
         error.textContent = pesanKesalahanAuth(kesalahan);
         error.hidden = false;
     } finally {
-        tombolDaftar.disabled = false;
-        tombolDaftar.setAttribute("aria-busy", "false");
+        aturLoadingTombol(tombolDaftar, false);
     }
 });
 
-function tampilkanAkunDokter() {
-    const tabel = document.getElementById("tabel-akun-dokter");
-    if (!tabel) {
-        return;
-    }
+const labelRole = {
+    ...Object.fromEntries(Object.entries(konfigurasiPeran).map(([role, config]) => [role, config.label])),
+    pasien: "Pasien"
+};
+let akunPenggunaEditId = null;
 
-    if (akunDokter.length === 0) {
-        tabel.innerHTML = '<tr><td colspan="2">Belum ada akun dengan peran dokter. Periksa peran profil di Supabase.</td></tr>';
-        return;
-    }
-
-    tabel.innerHTML = akunDokter.map(item => `
-        <tr>
-            <td>${escapeHTML(item.nama || item.email)}</td>
-            <td>${escapeHTML(item.email)}</td>
-        </tr>
-    `).join("");
+async function panggilManajemenPengguna(action, details = {}) {
+    const hasil = await supabaseClient.functions.invoke("manage-staff-users", {
+        body: { action, ...details }
+    });
+    if (hasil.error) throw hasil.error;
+    if (hasil.data?.error) throw new Error(hasil.data.error);
+    return hasil.data;
 }
 
+async function muatAkunPengguna() {
+    if (!memilikiIzin("users:manage")) return;
+    const status = document.getElementById("akun-pengguna-status");
+    const tabel = document.getElementById("tabel-akun-pengguna");
+    tabel.innerHTML = '<tr><td colspan="5">Memuat akun...</td></tr>';
+    try {
+        const hasil = await panggilManajemenPengguna("list");
+        akunPengguna = hasil.users;
+        tampilkanAkunPengguna();
+        status.textContent = "";
+    } catch (error) {
+        tabel.innerHTML = '<tr><td colspan="5">Daftar akun gagal dimuat.</td></tr>';
+        status.textContent = "Gagal memuat akun: " + (error.message || "Kesalahan tidak diketahui.");
+    }
+}
+
+function tampilkanAkunPengguna() {
+    const tabel = document.getElementById("tabel-akun-pengguna");
+    if (!tabel) return;
+    if (akunPengguna.length === 0) {
+        tabel.innerHTML = '<tr><td colspan="5">Belum ada akun yang terdaftar.</td></tr>';
+        return;
+    }
+    tabel.innerHTML = akunPengguna.map(user => {
+        const isPatient = user.patientId !== null && user.patientId !== undefined;
+        const isSelf = user.id === sesiAktif.id;
+        const roleText = labelRole[user.role] || user.role;
+        return `<tr>
+            <td>${escapeHTML(user.name)}</td>
+            <td>${escapeHTML(user.email)}</td>
+            <td>${escapeHTML(roleText)}</td>
+            <td><span class="dashboard-status">${user.active ? "Aktif" : "Nonaktif"}</span></td>
+            <td><div class="row-actions">
+                ${!isPatient && !isSelf
+                    ? `<button type="button" class="btn-row btn-edit" data-user-action="edit" data-user-id="${escapeHTML(user.id)}">Ubah</button>`
+                    : ""}
+                ${!isPatient && !isSelf
+                    ? `<button type="button" class="btn-row" data-user-action="toggle" data-user-id="${escapeHTML(user.id)}" data-active="${user.active ? "true" : "false"}">${user.active ? "Nonaktifkan" : "Aktifkan"}</button>`
+                    : ""}
+                ${isPatient ? '<span>Akun pasien dikelola melalui data pasien</span>' : isSelf ? '<span>Akun Anda</span>' : ""}
+            </div></td>
+        </tr>`;
+    }).join("");
+}
+
+function batalkanEditAkunPengguna() {
+    akunPenggunaEditId = null;
+    const form = document.getElementById("form-akun-pengguna");
+    form.reset();
+    form.elements.email.disabled = false;
+    form.elements.role.disabled = false;
+    form.elements.email.required = true;
+    document.getElementById("email-akun-pengguna").closest(".form-group").hidden = false;
+    document.getElementById("undang-akun-pengguna").textContent = "Kirim Undangan";
+    document.getElementById("batal-edit-akun-pengguna").hidden = true;
+}
+
+async function mulaiEditAkunPengguna(userId) {
+    const user = akunPengguna.find(item => item.id === userId);
+    if (!user || user.patientId !== null || user.id === sesiAktif.id) return;
+    akunPenggunaEditId = user.id;
+    const form = document.getElementById("form-akun-pengguna");
+    form.elements.name.value = user.name;
+    form.elements.email.value = user.email;
+    form.elements.email.disabled = true;
+    form.elements.email.required = false;
+    form.elements.role.value = user.role;
+    document.getElementById("email-akun-pengguna").closest(".form-group").hidden = true;
+    document.getElementById("undang-akun-pengguna").textContent = "Simpan Perubahan";
+    document.getElementById("batal-edit-akun-pengguna").hidden = false;
+}
+
+document.getElementById("form-akun-pengguna").addEventListener("submit", async function(event) {
+    event.preventDefault();
+    if (!memilikiIzin("users:manage")) return;
+    const form = event.currentTarget;
+    const button = document.getElementById("undang-akun-pengguna");
+    const status = document.getElementById("akun-pengguna-status");
+    aturLoadingTombol(button, true, akunPenggunaEditId ? "Menyimpan..." : "Mengirim undangan...");
+    try {
+        if (akunPenggunaEditId) {
+            await panggilManajemenPengguna("update_staff", {
+                userId: akunPenggunaEditId,
+                name: form.elements.name.value.trim(),
+                role: form.elements.role.value
+            });
+            status.textContent = "Perubahan akun berhasil disimpan.";
+            batalkanEditAkunPengguna();
+        } else {
+            await panggilManajemenPengguna("invite_staff", {
+                name: form.elements.name.value.trim(),
+                email: form.elements.email.value.trim(),
+                role: form.elements.role.value
+            });
+            status.textContent = "Undangan dikirim. Pengguna membuat sandi melalui email.";
+            form.reset();
+        }
+        await muatAkunPengguna();
+    } catch (error) {
+        status.textContent = "Aksi akun gagal: " + (error.message || "Kesalahan tidak diketahui.");
+    } finally {
+        aturLoadingTombol(button, false);
+    }
+});
+
+document.getElementById("batal-edit-akun-pengguna").addEventListener("click", batalkanEditAkunPengguna);
+document.getElementById("muat-ulang-akun-pengguna").addEventListener("click", muatAkunPengguna);
+document.getElementById("tabel-akun-pengguna").addEventListener("click", async event => {
+    const button = event.target.closest("button[data-user-action]");
+    if (!button || !memilikiIzin("users:manage")) return;
+    const user = akunPengguna.find(item => item.id === button.dataset.userId);
+    if (!user) return;
+    if (button.dataset.userAction === "edit") {
+        mulaiEditAkunPengguna(user.id);
+        return;
+    }
+    if (button.dataset.userAction === "toggle") {
+        const nextActive = button.dataset.active !== "true";
+        const confirmation = nextActive
+            ? `Aktifkan kembali akun ${user.email}?`
+            : `Nonaktifkan akun ${user.email}?`;
+        if (!window.confirm(confirmation)) return;
+        button.disabled = true;
+        try {
+            await panggilManajemenPengguna("set_active", { userId: user.id, active: nextActive });
+            await muatAkunPengguna();
+        } catch (error) {
+            document.getElementById("akun-pengguna-status").textContent =
+                "Perubahan status gagal: " + (error.message || "Kesalahan tidak diketahui.");
+            button.disabled = false;
+        }
+    }
+});
+
 function halamanDiizinkan(halaman) {
-    return sesiAktif && halamanPeran[sesiAktif.role].includes(halaman);
+    return !!sesiAktif &&
+        !!konfigurasiPeran[sesiAktif.role] &&
+        konfigurasiPeran[sesiAktif.role].pages.includes(halaman);
 }
 
 function aturTampilanPeran() {
@@ -953,38 +1091,34 @@ function aturTampilanPeran() {
         button.hidden = !halamanDiizinkan(button.dataset.page);
     });
 
+    const roleConfig = konfigurasiPeran[sesiAktif.role];
     document.getElementById("aksi-heading-pasien").hidden = !bolehKelola("pasien");
     document.getElementById("aksi-heading-kunjungan").hidden = !bolehKelola("kunjungan");
     document.getElementById("aksi-heading-soap").hidden = !bolehKelola("soap");
-    document.getElementById("aksi-heading-resep").hidden = !bolehKelola("resep");
+    document.getElementById("aksi-heading-resep").hidden =
+        !bolehKelola("resep") && !memilikiIzin("prescriptions:dispense");
+    document.getElementById("aksi-heading-diagnosis").hidden = !bolehKelola("diagnosis");
 
-    document.getElementById("panel-form-pasien").hidden =
-        !["petugas","petugas_pendaftaran","administrator"].includes(sesiAktif.role);
-    document.getElementById("panel-form-kunjungan").hidden =
-        !["petugas","petugas_pendaftaran","administrator"].includes(sesiAktif.role);
-    document.getElementById("panel-form-soap").hidden =
-        sesiAktif.role !== "dokter";
-    document.getElementById("panel-form-triage").hidden =
-        !["perawat","administrator"].includes(sesiAktif.role);
-    document.getElementById("panel-form-resep").hidden =
-        sesiAktif.role !== "dokter";
-    document.getElementById("panel-form-diagnosis").hidden =
-        !["dokter","administrator"].includes(sesiAktif.role);
-    document.getElementById("panel-form-obat").hidden =
-        !["apoteker","administrator"].includes(sesiAktif.role);
-    document.getElementById("panel-info-sistem").hidden =
-        !["petugas","petugas_pendaftaran","administrator","kepala_klinik"].includes(sesiAktif.role);
-    document.getElementById("panel-alur").hidden =
-        !["petugas","petugas_pendaftaran","administrator","kepala_klinik"].includes(sesiAktif.role);
-    document.getElementById("stat-pemeriksaan").hidden =
-        ["petugas","petugas_pendaftaran","apoteker"].includes(sesiAktif.role);
-    document.getElementById("stat-resep").hidden =
-        ["petugas","petugas_pendaftaran"].includes(sesiAktif.role);
+    document.getElementById("panel-form-pasien").hidden = !bolehKelola("pasien");
+    document.getElementById("panel-form-kunjungan").hidden = !bolehKelola("kunjungan");
+    document.getElementById("panel-form-soap").hidden = !bolehKelola("soap");
+    document.getElementById("panel-form-triage").hidden = !bolehKelola("triage");
+    document.getElementById("panel-form-resep").hidden = !bolehKelola("resep");
+    document.getElementById("panel-form-diagnosis").hidden = !bolehKelola("diagnosis");
+    document.getElementById("panel-form-obat").hidden = !bolehKelola("obat");
+    document.getElementById("panel-stok-obat").hidden = !bolehKelola("obat");
+    document.getElementById("panel-form-akun-pengguna").hidden = !memilikiIzin("users:manage");
+    document.getElementById("panel-info-sistem").hidden = !memilikiIzin("workflow:overview");
+    document.getElementById("panel-alur").hidden = !memilikiIzin("workflow:overview");
+    document.getElementById("dashboard-table-panel").hidden = !roleConfig.showRecentVisits;
+    ["pasien", "kunjungan", "pemeriksaan", "resep"].forEach(stat => {
+        document.getElementById("stat-" + stat).hidden = !roleConfig.stats.includes(stat);
+    });
     const judulDashboard = document.getElementById("dashboard-title");
     const deskripsiDashboard = document.getElementById("dashboard-description");
     if (sesiAktif.role === "pasien") {
-        judulDashboard.textContent = "Halo, " + sesiAktif.nama;
-        deskripsiDashboard.textContent = "Pantau kunjungan, catatan pemeriksaan, dan resep yang tercatat untuk akun Anda.";
+        judulDashboard.textContent = roleConfig.dashboardTitle(sesiAktif.nama);
+        deskripsiDashboard.textContent = roleConfig.dashboardDescription;
         document.querySelector("#pasien .section-heading p").textContent =
             "Informasi profil Anda yang terdaftar di klinik.";
         document.querySelector("#kunjungan .section-heading p").textContent =
@@ -993,20 +1127,9 @@ function aturTampilanPeran() {
             "Lihat catatan keluhan, hasil pemeriksaan, diagnosis, dan rencana tindakan Anda.";
         document.querySelector("#resep .section-heading p").textContent =
             "Lihat resep obat yang tercatat untuk akun Anda.";
-    } else if (["dokter","perawat","apoteker"].includes(sesiAktif.role)) {
-        judulDashboard.textContent = "Dashboard Dokter";
-        deskripsiDashboard.textContent = "Tinjau kunjungan pasien, dokumentasikan pemeriksaan, dan kelola resep.";
-        document.querySelector("#pasien .section-heading p").textContent =
-            "Informasi pasien untuk mendukung pelayanan klinis.";
-        document.querySelector("#kunjungan .section-heading p").textContent =
-            "Daftar kunjungan pasien yang perlu ditinjau.";
     } else {
-        judulDashboard.textContent = "Dashboard Petugas";
-        deskripsiDashboard.textContent = "Kelola pendaftaran pasien, pencatatan kunjungan, dan administrasi layanan klinik.";
-        document.querySelector("#pasien .section-heading p").textContent =
-            "Kelola identitas dan informasi dasar seluruh pasien klinik.";
-        document.querySelector("#kunjungan .section-heading p").textContent =
-            "Dokumentasikan kunjungan pasien dan pantau status pelayanannya.";
+        judulDashboard.textContent = roleConfig.dashboardTitle;
+        deskripsiDashboard.textContent = roleConfig.dashboardDescription;
     }
 }
 
@@ -1027,6 +1150,7 @@ function bukaHalaman(halaman) {
     document.getElementById(halaman).classList.add("active");
     document.getElementById("page-title").textContent = namaHalaman[halaman];
     tampilkanSemuaData();
+    if (halaman === "akun-pengguna") void muatAkunPengguna();
     tutupMenuMobile();
 }
 
@@ -1118,25 +1242,8 @@ Object.keys(konfigurasiEdit).forEach(jenis => {
 });
 
 function bolehKelola(jenis) {
-    if (!sesiAktif) {
-        return false;
-    }
-    if (jenis === "kunjungan") {
-        return ["petugas","petugas_pendaftaran","administrator"].includes(sesiAktif.role);
-    }
-    if (jenis === "pasien") {
-        return ["petugas","petugas_pendaftaran","administrator"].includes(sesiAktif.role);
-    }
-    if (jenis === "soap") {
-        return sesiAktif.role === "dokter";
-    }
-    if (jenis === "resep") {
-        return sesiAktif.role === "dokter";
-    }
-    if (jenis === "diagnosis") {
-        return ["dokter","administrator"].includes(sesiAktif.role);
-    }
-    return ["dokter","perawat","administrator","apoteker"].includes(sesiAktif.role);
+    const izin = izinKelola[jenis];
+    return Boolean(izin && memilikiIzin(izin));
 }
 
 function kolomAksi(id, jenis) {
@@ -1227,7 +1334,7 @@ pasangAksiTabel("tabel-resep", "resep", function (id) {
 
     bukaHalaman("resep");
     document.getElementById("kunjungan-resep").value = data.kunjunganId || "";
-    document.getElementById("nama-obat").value = data.namaObat;
+    document.getElementById("nama-obat").value = data.obatId ? String(data.obatId) : "";
     document.getElementById("dosis").value = data.dosis;
     document.getElementById("jumlah-obat").value = data.jumlah;
     mulaiEdit("resep", id);
@@ -1425,6 +1532,39 @@ function isiPilihanPasien() {
         pilihanPoli.value = poliTerpilih;
     }
 
+    const pilihanObat = document.getElementById("nama-obat");
+    if (pilihanObat) {
+        const obatTerpilih = pilihanObat.value;
+        const tanggalHariIni = new Date().toISOString().slice(0, 10);
+        const obatTersedia = medicines.filter(obat =>
+            Number(obat.stok) > 0 &&
+            (!obat.tanggal_kedaluwarsa || obat.tanggal_kedaluwarsa >= tanggalHariIni)
+        );
+        pilihanObat.innerHTML = obatTersedia.length
+            ? '<option value="">Pilih obat dari master obat</option>'
+            : '<option value="">Belum ada obat dengan stok tersedia</option>';
+        obatTersedia.forEach(obat => {
+            pilihanObat.innerHTML += `<option value="${Number(obat.id)}">${escapeHTML(obat.nama_obat)} (${escapeHTML(obat.kode_obat)}; stok ${Number(obat.stok)} ${escapeHTML(obat.satuan)})</option>`;
+        });
+        if (obatTersedia.some(obat => String(obat.id) === obatTerpilih)) {
+            pilihanObat.value = obatTerpilih;
+        }
+    }
+
+    const pilihanMutasi = document.getElementById("obat-mutasi-stok");
+    if (pilihanMutasi) {
+        const obatTerpilih = pilihanMutasi.value;
+        pilihanMutasi.innerHTML = medicines.length
+            ? '<option value="">Pilih obat</option>'
+            : '<option value="">Tambahkan data obat terlebih dahulu</option>';
+        medicines.forEach(obat => {
+            pilihanMutasi.innerHTML += `<option value="${Number(obat.id)}">${escapeHTML(obat.nama_obat)} (${escapeHTML(obat.kode_obat)}; stok ${Number(obat.stok)} ${escapeHTML(obat.satuan)})</option>`;
+        });
+        if (medicines.some(obat => String(obat.id) === obatTerpilih)) {
+            pilihanMutasi.value = obatTerpilih;
+        }
+    }
+
     ["kunjungan-soap", "kunjungan-resep"].forEach(id => {
         const select = document.getElementById(id);
         select.innerHTML = '<option value="">Pilih kunjungan yang ditugaskan kepada Anda</option>';
@@ -1564,7 +1704,16 @@ function tampilkanKunjungan() {
 
     dataTampil.forEach(k => {
         const statusAntrean = k.statusAntrean || "Menunggu";
-        const bolehUbahStatus = ["administrator","petugas_pendaftaran","petugas","perawat","dokter"].includes(sesiAktif.role);
+        const bolehUbahStatus = memilikiIzin("visits:status");
+        const statusRole = sesiAktif.role === "petugas_pendaftaran"
+            ? ["Menunggu", "Dipanggil", "Sedang Dilayani", "Selesai", "Batal"]
+            : sesiAktif.role === "perawat"
+                ? ["Menunggu", "Dipanggil", "Sedang Dilayani"]
+                : sesiAktif.role === "dokter"
+                    ? ["Menunggu", "Dipanggil", "Sedang Dilayani", "Selesai"]
+                    : [statusAntrean];
+        const statusOptions = [...new Set([statusAntrean, ...statusRole])];
+        const statusTerminal = ["Selesai", "Batal"].includes(statusAntrean);
         tabel.innerHTML += `
             <tr>
                 <td>${escapeHTML(k.noKunjungan)}</td>
@@ -1575,8 +1724,9 @@ function tampilkanKunjungan() {
                 <td>${escapeHTML(k.status)}</td>
                 <td>
                     <select class="visit-queue-status" data-visit-id="${Number(k.id)}"
-                        aria-label="Status antrean ${escapeHTML(k.noKunjungan)}" ${bolehUbahStatus ? "" : "disabled"}>
-                        ${["Menunggu","Dipanggil","Sedang Dilayani","Selesai","Batal"].map(nilai =>
+                        aria-label="Status antrean ${escapeHTML(k.noKunjungan)}"
+                        ${(bolehUbahStatus && !statusTerminal) ? "" : "disabled"}>
+                        ${statusOptions.map(nilai =>
                             `<option value="${nilai}" ${statusAntrean === nilai ? "selected" : ""}>${nilai}</option>`
                         ).join("")}
                     </select>
@@ -1589,8 +1739,7 @@ function tampilkanKunjungan() {
 
 document.getElementById("tabel-kunjungan").addEventListener("change", async function(event) {
     const pilihanStatus = event.target.closest("select.visit-queue-status");
-    if (!pilihanStatus || !bolehKelola("kunjungan") &&
-        !["perawat","dokter"].includes(sesiAktif.role)) {
+    if (!pilihanStatus || !memilikiIzin("visits:status")) {
         if (pilihanStatus) {
             alert("Akun ini tidak memiliki izin untuk mengubah status antrean.");
             tampilkanKunjungan();
@@ -1904,11 +2053,19 @@ document.getElementById("form-resep").addEventListener("submit", async function(
         return;
     }
 
+    const obatId = Number(document.getElementById("nama-obat").value);
+    const dataObat = medicines.find(item => Number(item.id) === obatId);
+    if (!dataObat) {
+        alert("Pilih obat aktif dari master obat.");
+        return;
+    }
+
     const dataResep = {
         kunjunganId: kunjunganId,
         pasienId: pasienId,
         namaPasien: dataPasien.nama,
-        namaObat: document.getElementById("nama-obat").value.trim(),
+        namaObat: dataObat.nama_obat,
+        obatId: Number(dataObat.id),
         dosis: document.getElementById("dosis").value.trim(),
         jumlah: Number(document.getElementById("jumlah-obat").value)
     };
@@ -1974,6 +2131,19 @@ function tampilkanResep() {
     }
 
     dataTampil.forEach(r => {
+        const dapatKelolaApotek = memilikiIzin("prescriptions:dispense");
+        const dapatEditDokter = bolehKelola("resep") && r.statusResep === "Menunggu";
+        const aksiApotek = dapatKelolaApotek && ["Menunggu", "Diproses"].includes(r.statusResep)
+            ? `<div class="row-actions">
+                ${r.statusResep === "Menunggu"
+                    ? `<button type="button" class="btn-row" data-prescription-action="process" data-id="${Number(r.id)}">Proses</button>`
+                    : ""}
+                <button type="button" class="btn-row btn-edit" data-prescription-action="deliver" data-id="${Number(r.id)}">Serahkan</button>
+            </div>`
+            : "";
+        const kolomTindakan = dapatKelolaApotek || bolehKelola("resep")
+            ? `<td>${aksiApotek || (dapatEditDokter ? `<div class="row-actions">${tombolAksi(r.id)}</div>` : "-")}</td>`
+            : "";
 
         tabel.innerHTML += `
             <tr>
@@ -1982,11 +2152,37 @@ function tampilkanResep() {
                 <td>${escapeHTML(r.dosis)}</td>
                 <td>${r.jumlah}</td>
                 <td>${escapeHTML(r.statusResep || "Menunggu")}</td>
-                ${kolomAksi(r.id, "resep")}
+                ${kolomTindakan}
             </tr>
         `;
     });
 }
+
+document.getElementById("tabel-resep").addEventListener("click", async event => {
+    const button = event.target.closest("button[data-prescription-action]");
+    if (!button || !memilikiIzin("prescriptions:dispense")) return;
+    const action = button.dataset.prescriptionAction;
+    const prescriptionId = Number(button.dataset.id);
+    if (!Number.isInteger(prescriptionId) || !["process", "deliver"].includes(action)) return;
+    if (action === "deliver" && !window.confirm("Konfirmasi obat pada resep ini telah diserahkan kepada pasien?")) return;
+
+    button.disabled = true;
+    try {
+        cekHasilSupabase(await supabaseClient.rpc(
+            action === "process" ? "process_prescription" : "deliver_prescription",
+            { p_prescription_id: prescriptionId }
+        ));
+        await muatDataSupabase();
+        tampilkanSemuaData();
+        alert(action === "process"
+            ? "Resep berhasil ditandai sedang diproses."
+            : "Penyerahan tercatat dan stok obat telah diperbarui.");
+    } catch (error) {
+        console.error("Aksi resep apotek gagal:", error);
+        alert("Aksi resep gagal: " + (error.message || "Kesalahan tidak diketahui."));
+        button.disabled = false;
+    }
+});
 
 function tampilkanDiagnosis() {
     const tabel = document.getElementById("tabel-diagnosis");
@@ -2021,7 +2217,7 @@ function isiPilihanDiagnosis() {
 
 document.getElementById("form-diagnosis")?.addEventListener("submit", async function(event) {
     event.preventDefault();
-    if (!["dokter","administrator"].includes(sesiAktif?.role)) return;
+    if (!bolehKelola("diagnosis")) return;
     const kunjunganId = Number(document.getElementById("kunjungan-diagnosis").value);
     const kunjunganData = kunjungan.find(item => item.id === kunjunganId);
     if (!kunjunganData) {
@@ -2073,25 +2269,85 @@ function tampilkanObat() {
     }).join("") : '<tr><td colspan="6">Belum ada data obat.</td></tr>';
 }
 
+function tampilkanMutasiStok() {
+    const tabel = document.getElementById("tabel-mutasi-stok");
+    if (!tabel) return;
+    if (!medicineStockMovements.length) {
+        tabel.innerHTML = '<tr><td colspan="5">Belum ada mutasi stok yang tercatat.</td></tr>';
+        return;
+    }
+    tabel.innerHTML = medicineStockMovements.slice(0, 100).map(mutasi => {
+        const obat = medicines.find(item => Number(item.id) === Number(mutasi.medicine_id));
+        const jumlah = Number(mutasi.jumlah);
+        const nilaiJumlah = mutasi.jenis === "Masuk" ? `+${jumlah}` : `-${jumlah}`;
+        const waktu = mutasi.created_at ? new Date(mutasi.created_at).toLocaleString("id-ID") : "-";
+        const jenis = mutasi.jenis === "Penyerahan Resep"
+            ? "Obat diserahkan"
+            : mutasi.jenis === "Keluar" ? "Stok keluar" : "Stok masuk";
+        const catatan = mutasi.catatan || (mutasi.prescription_id ? "Penyerahan resep" : "-");
+        return `<tr>
+            <td>${escapeHTML(waktu)}</td>
+            <td>${escapeHTML(obat ? `${obat.nama_obat} (${obat.kode_obat})` : "Obat tidak ditemukan")}</td>
+            <td>${escapeHTML(jenis)}</td>
+            <td>${escapeHTML(nilaiJumlah)} ${escapeHTML(obat ? obat.satuan : "")}</td>
+            <td>${escapeHTML(catatan)}</td>
+        </tr>`;
+    }).join("");
+}
+
 document.getElementById("form-obat")?.addEventListener("submit", async function(event) {
     event.preventDefault();
-    if (!["apoteker","administrator"].includes(sesiAktif?.role)) return;
+    if (!bolehKelola("obat")) return;
     const payload = {
         kode_obat: document.getElementById("kode-obat").value.trim().toUpperCase(),
         nama_obat: document.getElementById("nama-medicine").value.trim(),
         satuan: document.getElementById("satuan-obat").value.trim(),
-        stok: Number(document.getElementById("stok-obat").value),
         stok_minimum: Number(document.getElementById("stok-minimum").value),
         tanggal_kedaluwarsa: document.getElementById("expired-obat").value || null
     };
     try {
-        const data = cekHasilSupabase(await supabaseClient.from("medicines").insert(payload).select().single());
-        medicines.unshift(data);
+        cekHasilSupabase(await supabaseClient.from("medicines").insert(payload).select().single());
         this.reset();
-        tampilkanObat();
+        await muatDataSupabase();
+        tampilkanSemuaData();
         alert("Data obat berhasil disimpan.");
     } catch (kesalahan) {
         alert("Data obat gagal disimpan: " + (kesalahan.message || "Periksa tabel Supabase."));
+    }
+});
+
+document.getElementById("form-stok-obat")?.addEventListener("submit", async function(event) {
+    event.preventDefault();
+    if (!bolehKelola("obat")) return;
+    const medicineId = Number(document.getElementById("obat-mutasi-stok").value);
+    const jenis = document.getElementById("jenis-mutasi-stok").value;
+    const jumlah = Number(document.getElementById("jumlah-mutasi-stok").value);
+    const medicine = medicines.find(item => Number(item.id) === medicineId);
+    if (!medicine || !Number.isInteger(jumlah) || jumlah <= 0) {
+        alert("Pilih obat dan masukkan jumlah stok berupa bilangan bulat lebih besar dari nol.");
+        return;
+    }
+
+    const button = document.getElementById("submit-mutasi-stok");
+    aturLoadingTombol(button, true, "Menyimpan mutasi...");
+    try {
+        cekHasilSupabase(await supabaseClient.rpc("adjust_medicine_stock", {
+            p_medicine_id: medicineId,
+            p_jenis: jenis,
+            p_jumlah: jumlah,
+            p_catatan: document.getElementById("catatan-mutasi-stok").value.trim() || null
+        }));
+        this.reset();
+        await muatDataSupabase();
+        tampilkanSemuaData();
+        alert(jenis === "Masuk"
+            ? "Stok masuk berhasil dicatat."
+            : "Stok keluar berhasil dicatat.");
+    } catch (error) {
+        console.error("Mutasi stok obat gagal:", error);
+        alert("Mutasi stok gagal: " + (error.message || "Kesalahan tidak diketahui."));
+    } finally {
+        aturLoadingTombol(button, false);
     }
 });
 
@@ -2111,30 +2367,49 @@ function tampilkanDashboard() {
     const pemeriksaanTampil = dataUntukSesi(pemeriksaan);
     const resepTampil = dataUntukSesi(resep);
     const pasienRole = sesiAktif.role === "pasien";
-    const kunjunganTerdaftar = kunjunganTampil.filter(item => item.status === "Terdaftar");
-
-    document.getElementById("label-total-pasien").textContent =
-        pasienRole ? "Profil Saya" : "Total Pasien";
-    document.getElementById("label-total-kunjungan").textContent =
-        pasienRole ? "Kunjungan Saya" : (["dokter","perawat"].includes(sesiAktif.role) ? "Menunggu Pemeriksaan" : "Total Kunjungan");
-    document.getElementById("label-total-pemeriksaan").textContent =
-        pasienRole ? "Pemeriksaan Saya" : "Total Pemeriksaan";
-    document.getElementById("label-total-resep").textContent =
-        pasienRole ? "Resep Saya" : "Total Resep";
-    document.getElementById("detail-total-pasien").textContent =
-        pasienRole ? "Profil yang terdaftar" : "Pasien klinik";
-    document.getElementById("detail-total-kunjungan").textContent =
-        pasienRole ? "Kunjungan tercatat" : (["dokter","perawat"].includes(sesiAktif.role) ? "Perlu ditinjau" : "Kunjungan tercatat");
-    document.getElementById("detail-total-pemeriksaan").textContent =
-        pasienRole ? "Catatan pada rekam medis" : "Catatan terdokumentasi";
-    document.getElementById("detail-total-resep").textContent =
-        pasienRole ? "Resep pada rekam medis" : "Resep tercatat";
-
-    document.getElementById("total-pasien").textContent = pasienTampil.length;
-    document.getElementById("total-kunjungan").textContent =
-        ["dokter","perawat"].includes(sesiAktif.role) ? kunjunganTerdaftar.length : kunjunganTampil.length;
-    document.getElementById("total-pemeriksaan").textContent = pemeriksaanTampil.length;
-    document.getElementById("total-resep").textContent = resepTampil.length;
+    const summary = dashboardSummary || {};
+    const activeQueue = kunjunganTampil.filter(item =>
+        ["Menunggu", "Dipanggil", "Sedang Dilayani"].includes(item.statusAntrean) ||
+        item.status === "Terdaftar"
+    );
+    const pendingPrescriptions = resepTampil.filter(item =>
+        ["Menunggu", "Diproses"].includes(item.statusResep)
+    );
+    const summaryRole = memilikiIzin("reports:summary");
+    const labels = {
+        pasien: pasienRole ? "Profil Saya" : "Pasien Terdaftar",
+        kunjungan: summaryRole ? "Kunjungan Hari Ini" :
+            (sesiAktif.role === "petugas_pendaftaran" ? "Total Kunjungan" :
+                (sesiAktif.role === "perawat" ? "Antrean Aktif" : "Kunjungan Ditugaskan")),
+        pemeriksaan: sesiAktif.role === "perawat" ? "Pemeriksaan Awal" : "Pemeriksaan Tercatat",
+        resep: sesiAktif.role === "apoteker" ? "Resep Menunggu" : "Resep Tercatat"
+    };
+    const values = {
+        pasien: summaryRole ? Number(summary.total_patients || 0) : pasienTampil.length,
+        kunjungan: summaryRole ? Number(summary.visits_today || 0) :
+            (sesiAktif.role === "perawat" ? activeQueue.length : kunjunganTampil.length),
+        pemeriksaan: sesiAktif.role === "perawat" ? triageRecords.length :
+            (summaryRole ? Number(summary.completed_examinations || 0) : pemeriksaanTampil.length),
+        resep: sesiAktif.role === "apoteker" ? pendingPrescriptions.length :
+            (summaryRole ? Number(summary.total_prescriptions || 0) : resepTampil.length)
+    };
+    const details = {
+        pasien: "Jumlah data pasien",
+        kunjungan: summaryRole
+            ? `${Number(summary.visits_this_month || 0)} kunjungan bulan ini`
+            : "Data sesuai kewenangan role",
+        pemeriksaan: sesiAktif.role === "perawat"
+            ? "Catatan triase yang dapat diakses"
+            : "Jumlah catatan pemeriksaan",
+        resep: sesiAktif.role === "apoteker"
+            ? "Status Menunggu atau Diproses"
+            : "Jumlah resep tercatat"
+    };
+    ["pasien", "kunjungan", "pemeriksaan", "resep"].forEach(key => {
+        document.getElementById("label-total-" + key).textContent = labels[key];
+        document.getElementById("detail-total-" + key).textContent = details[key];
+        document.getElementById("total-" + key).textContent = values[key];
+    });
 
     const panel = document.getElementById("dashboard-role-panel");
     if (pasienRole) {
@@ -2146,7 +2421,7 @@ function tampilkanDashboard() {
         const resepTerbaru = resepTampil[resepTampil.length - 1];
         panel.innerHTML = `
             <h3>Ringkasan Rekam Medis Saya</h3>
-            <p>Nomor rekam medis: <strong>${escapeHTML(profil.noRM)}</strong></p>
+            <p>Nomor rekam medis: <strong>${escapeHTML(profil ? profil.noRM : "-")}</strong></p>
             <p>Kunjungan terbaru: <strong>${kunjunganTerbaru ? escapeHTML(kunjunganTerbaru.tanggal) : "Belum ada kunjungan"}</strong></p>
             <p>Diagnosis terakhir: <strong>${pemeriksaanTerbaru ? escapeHTML(pemeriksaanTerbaru.assessment) : "Belum ada catatan pemeriksaan"}</strong></p>
             <p>Resep terbaru: <strong>${resepTerbaru ? escapeHTML(resepTerbaru.namaObat) : "Belum ada resep"}</strong></p>
@@ -2156,24 +2431,56 @@ function tampilkanDashboard() {
                 <button type="button" class="btn-secondary" data-go-page="resep">Lihat Resep</button>
             </div>
         `;
-    } else if (["dokter","perawat","apoteker"].includes(sesiAktif.role)) {
-        const antrean = kunjunganTerdaftar.slice(0, 5);
+    } else if (summaryRole) {
+        const recentActivity = memilikiIzin("users:manage")
+            ? auditLogs.slice().sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, 5)
+            : [];
+        panel.innerHTML = `
+            <h3>Ringkasan Layanan</h3>
+            <p>${Number(summary.waiting_visits || 0)} kunjungan menunggu, ${Number(summary.active_services || 0)} sedang dilayani, dan ${Number(summary.completed_visits || 0)} selesai.</p>
+            <p>Ringkasan ini berisi statistik agregat dan tidak menampilkan identitas pasien.</p>
+            ${memilikiIzin("users:manage") ? `
+                <h4>Aktivitas Akun Terbaru</h4>
+                ${recentActivity.length
+                    ? `<ul class="dashboard-list">${recentActivity.map(item => `<li><strong>${escapeHTML(item.action)}</strong><span>${escapeHTML(item.user_name || "-")} · ${escapeHTML(new Date(item.created_at).toLocaleString("id-ID"))}</span></li>`).join("")}</ul>`
+                    : "<p>Belum ada aktivitas yang tercatat.</p>"}
+            ` : ""}
+            <div class="dashboard-links">
+                <button type="button" class="btn-primary" data-go-page="laporan">Buka Laporan</button>
+                ${memilikiIzin("users:manage")
+                    ? '<button type="button" class="btn-secondary" data-go-page="akun-pengguna">Kelola Akun</button>'
+                    : ""}
+            </div>
+        `;
+    } else if (sesiAktif.role === "apoteker") {
+        const lowStock = medicines.filter(item => Number(item.stok) <= Number(item.stok_minimum));
+        panel.innerHTML = `
+            <h3>Ringkasan Apotek</h3>
+            <p>${pendingPrescriptions.length} resep menunggu proses atau penyerahan.</p>
+            <p>${lowStock.length} obat berada pada atau di bawah batas stok minimum.</p>
+            <div class="dashboard-links">
+                <button type="button" class="btn-primary" data-go-page="resep">Proses Resep</button>
+                <button type="button" class="btn-secondary" data-go-page="obat">Kelola Stok</button>
+            </div>
+        `;
+    } else if (sesiAktif.role === "dokter" || sesiAktif.role === "perawat") {
+        const antrean = activeQueue.slice(0, 5);
         panel.innerHTML = `
             <h3>Antrean Kunjungan</h3>
             ${antrean.length ? `
                 <ul class="dashboard-list">
-                    ${antrean.map(item => `<li><strong>${escapeHTML(item.namaPasien)}</strong><span>${escapeHTML(item.tanggal)}</span></li>`).join("")}
+                    ${antrean.map(item => `<li><strong>${escapeHTML(item.namaPasien)}</strong><span>${escapeHTML(item.statusAntrean || item.status)}</span></li>`).join("")}
                 </ul>
             ` : "<p>Tidak ada kunjungan yang menunggu pemeriksaan.</p>"}
             <div class="dashboard-links">
                 <button type="button" class="btn-primary" data-go-page="kunjungan">Buka Kunjungan</button>
-                <button type="button" class="btn-secondary" data-go-page="pemeriksaan">Catat Pemeriksaan</button>
+                <button type="button" class="btn-secondary" data-go-page="pemeriksaan">${sesiAktif.role === "perawat" ? "Catat Triase" : "Catat Pemeriksaan"}</button>
             </div>
         `;
     } else {
         panel.innerHTML = `
             <h3>Ringkasan Operasional</h3>
-            <p>${pasienTampil.length} pasien terdaftar dan ${kunjunganTerdaftar.length} kunjungan menunggu proses layanan.</p>
+            <p>${pasienTampil.length} pasien dan ${activeQueue.length} antrean aktif tersedia untuk ditangani.</p>
             <div class="dashboard-links">
                 <button type="button" class="btn-primary" data-go-page="pendaftaran">Daftarkan Pasien</button>
                 <button type="button" class="btn-secondary" data-go-page="kunjungan">Kelola Kunjungan</button>
@@ -2215,12 +2522,17 @@ document.getElementById("cetak-laporan").addEventListener("click", function () {
 
 function tampilkanLaporan() {
     const laporan = document.getElementById("isi-laporan");
-    const statusKunjungan = kunjungan.reduce((rekap, item) => {
-        const status = String(item.status || "Belum ditentukan").trim() || "Belum ditentukan";
-        rekap[status] = (rekap[status] || 0) + 1;
-        return rekap;
-    }, {});
-    const jumlahKunjungan = kunjungan.length;
+    const summary = dashboardSummary || {};
+    const aggregateAccess = memilikiIzin("reports:summary");
+    const statusRows = aggregateAccess && Array.isArray(summary.visit_status)
+        ? summary.visit_status.map(item => [item.status, Number(item.jumlah)])
+        : Object.entries(kunjungan.reduce((rekap, item) => {
+            const status = String(item.statusAntrean || item.status || "Belum ditentukan").trim() || "Belum ditentukan";
+            rekap[status] = (rekap[status] || 0) + 1;
+            return rekap;
+        }, {}));
+    const jumlahPasien = aggregateAccess ? Number(summary.total_patients || 0) : pasien.length;
+    const jumlahKunjungan = aggregateAccess ? Number(summary.total_visits || 0) : kunjungan.length;
     const formatJumlah = jumlah => new Intl.NumberFormat("id-ID").format(jumlah);
     const tanggalTerbit = new Intl.DateTimeFormat("id-ID", {
         day: "numeric",
@@ -2233,8 +2545,10 @@ function tampilkanLaporan() {
         sesiAktif ? sesiAktif.nama : "Petugas NEXMEDA";
 
     const indikator = [
-        { label: "Pasien terdaftar", jumlah: pasien.length, detail: "Total data pasien" },
-        { label: "Kunjungan", jumlah: jumlahKunjungan, detail: "Seluruh status layanan" }
+        { label: "Pasien terdaftar", jumlah: jumlahPasien, detail: "Total data pasien" },
+        { label: "Kunjungan", jumlah: jumlahKunjungan, detail: "Seluruh status layanan" },
+        { label: "Pemeriksaan", jumlah: aggregateAccess ? Number(summary.completed_examinations || 0) : pemeriksaan.length, detail: "Catatan pemeriksaan" },
+        { label: "Resep", jumlah: aggregateAccess ? Number(summary.total_prescriptions || 0) : resep.length, detail: "Resep tercatat" }
     ];
 
     laporan.innerHTML = indikator.map(item => `
@@ -2246,7 +2560,7 @@ function tampilkanLaporan() {
     `).join("");
 
     const tabelStatus = document.getElementById("report-visit-status");
-    const daftarStatus = Object.entries(statusKunjungan)
+    const daftarStatus = statusRows
         .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "id"));
 
     if (daftarStatus.length === 0) {
@@ -2304,10 +2618,11 @@ function tampilkanSemuaData() {
     tampilkanResep();
     tampilkanDiagnosis();
     tampilkanObat();
+    tampilkanMutasiStok();
     tampilkanTriage();
     tampilkanDashboard();
     tampilkanLaporan();
-    tampilkanAkunDokter();
+    tampilkanAkunPengguna();
 }
 
 // =====================================
