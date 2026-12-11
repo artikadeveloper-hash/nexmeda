@@ -1301,6 +1301,89 @@ body {
 }
 
 /* LEMBAR LAPORAN */
+.report-filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    align-items: end;
+    gap: 12px;
+    padding: 16px;
+    margin: 0 0 18px;
+    background: #ffffff;
+    border: 1px solid #e1e8ef;
+    border-radius: 10px;
+}
+
+.report-filters .form-group {
+    margin-bottom: 0;
+}
+
+.report-filters > p {
+    grid-column: 1 / -1;
+    color: #61758a;
+    font-size: 12px;
+}
+
+.management-dashboard-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 17px;
+    margin-top: 20px;
+}
+
+.management-dashboard-grid > section {
+    min-width: 0;
+    padding: 16px;
+    background: #f7f9fc;
+    border: 1px solid #e4ebf2;
+    border-radius: 8px;
+}
+
+.management-dashboard-grid h4 {
+    margin-bottom: 12px;
+    color: #173b63;
+    font-size: 13px;
+}
+
+.report-bars-list {
+    display: grid;
+    gap: 12px;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+.report-bar-label {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 5px;
+    color: #52677c;
+    font-size: 11px;
+}
+
+.report-bar-label span {
+    overflow-wrap: anywhere;
+}
+
+.report-bar-label strong {
+    flex-shrink: 0;
+    color: #173b63;
+}
+
+.report-bar-track {
+    height: 7px;
+    overflow: hidden;
+    background: #e5edf5;
+    border-radius: 999px;
+}
+
+.report-bar-track span {
+    display: block;
+    height: 100%;
+    background: linear-gradient(90deg, #2676b7, #45a5d7);
+    border-radius: inherit;
+}
+
 .report-actions {
     display: flex;
     justify-content: flex-end;
@@ -1905,6 +1988,14 @@ tbody tr:hover {
 }
 
 @media (max-width: 650px) {
+    .management-dashboard-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .report-filters {
+        grid-template-columns: 1fr;
+    }
+
     .report-actions {
         align-items: stretch;
         flex-direction: column;
@@ -2243,6 +2334,7 @@ tbody tr:hover {
     .sidebar,
     .topbar,
     .report-actions,
+    .report-filters,
     .btn-primary {
         display: none !important;
     }

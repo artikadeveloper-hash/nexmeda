@@ -15,6 +15,8 @@ let triageRecords = [];
 let akunDokter = [];
 let akunPengguna = [];
 let dashboardSummary = null;
+let managementReport = null;
+let reportRequestPending = false;
 let medicineStockMovements = [];
 const konfigurasiSupabase = window.NEXMEDA_SUPABASE_CONFIG;
 const rememberMe = document.getElementById("remember-me");
@@ -533,7 +535,7 @@ const konfigurasiPeran = Object.freeze({
         stats: ["pasien", "kunjungan", "pemeriksaan", "resep"],
         showRecentVisits: false,
         dashboardTitle: "Dashboard Kepala Klinik",
-        dashboardDescription: "Pantau indikator layanan klinik melalui ringkasan agregat."
+        dashboardDescription: "Pantau tren pelayanan, kinerja poli, diagnosis, penggunaan obat, dan laporan klinik secara agregat."
     }
 });
 
@@ -1150,6 +1152,9 @@ function bukaHalaman(halaman) {
     document.getElementById(halaman).classList.add("active");
     document.getElementById("page-title").textContent = namaHalaman[halaman];
     tampilkanSemuaData();
+    if (halaman === "laporan" && memilikiIzin("reports:summary")) {
+        void muatLaporanManajemen();
+    }
     if (halaman === "akun-pengguna") void muatAkunPengguna();
     tutupMenuMobile();
 }
@@ -2357,6 +2362,29 @@ document.getElementById("cari-obat")?.addEventListener("input", tampilkanObat);
 // DASHBOARD
 // =====================================
 
+function renderBarChart(rows, emptyMessage) {
+    if (!Array.isArray(rows) || rows.length === 0) {
+        return `<p class="report-empty">${escapeHTML(emptyMessage)}</p>`;
+    }
+
+    const largestValue = Math.max(1, ...rows.map(item => Number(item.jumlah) || 0));
+    return `<ul class="report-bars-list">${rows.map(item => {
+        const jumlah = Math.max(0, Number(item.jumlah) || 0);
+        const lebar = Math.round((jumlah / largestValue) * 100);
+        return `
+            <li class="report-bar-item">
+                <div class="report-bar-label">
+                    <span>${escapeHTML(item.label || "Tidak diketahui")}</span>
+                    <strong>${new Intl.NumberFormat("id-ID").format(jumlah)}</strong>
+                </div>
+                <div class="report-bar-track" aria-hidden="true">
+                    <span style="width:${lebar}%"></span>
+                </div>
+            </li>
+        `;
+    }).join("")}</ul>`;
+}
+
 function tampilkanDashboard() {
     if (!sesiAktif) {
         return;
@@ -2412,6 +2440,10 @@ function tampilkanDashboard() {
     });
 
     const panel = document.getElementById("dashboard-role-panel");
+    const dashboardTablePanel = document.getElementById("dashboard-table-panel");
+    const roleConfig = konfigurasiPeran[sesiAktif.role];
+    dashboardTablePanel.hidden = !roleConfig.showRecentVisits;
+
     if (pasienRole) {
         const profil = pasienTampil[0];
         const kunjunganTerbaru = kunjunganTampil.slice().sort((a, b) =>
@@ -2436,9 +2468,27 @@ function tampilkanDashboard() {
             ? auditLogs.slice().sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, 5)
             : [];
         panel.innerHTML = `
-            <h3>Ringkasan Layanan</h3>
-            <p>${Number(summary.waiting_visits || 0)} kunjungan menunggu, ${Number(summary.active_services || 0)} sedang dilayani, dan ${Number(summary.completed_visits || 0)} selesai.</p>
+            <h3>Ringkasan Layanan Hari Ini</h3>
+            <p>${Number(summary.waiting_visits || 0)} kunjungan menunggu atau dipanggil, ${Number(summary.active_services || 0)} sedang dilayani, dan ${Number(summary.completed_visits || 0)} selesai hari ini.</p>
             <p>Ringkasan ini berisi statistik agregat dan tidak menampilkan identitas pasien.</p>
+            <div class="management-dashboard-grid">
+                <section>
+                    <h4>Tren kunjungan 12 bulan terakhir</h4>
+                    ${renderBarChart(summary.visits_by_month, "Belum ada data kunjungan per bulan.")}
+                </section>
+                <section>
+                    <h4>Kunjungan berdasarkan poli</h4>
+                    ${renderBarChart(summary.visits_by_poli, "Belum ada data kunjungan per poli.")}
+                </section>
+                <section>
+                    <h4>Diagnosis terbanyak</h4>
+                    ${renderBarChart(summary.top_diagnoses, "Belum ada diagnosis yang tercatat.")}
+                </section>
+                <section>
+                    <h4>Obat paling banyak diserahkan</h4>
+                    ${renderBarChart(summary.medicines_dispensed, "Belum ada obat yang diserahkan.")}
+                </section>
+            </div>
             ${memilikiIzin("users:manage") ? `
                 <h4>Aktivitas Akun Terbaru</h4>
                 ${recentActivity.length
@@ -2520,19 +2570,183 @@ document.getElementById("cetak-laporan").addEventListener("click", function () {
     window.print();
 });
 
+function formatTanggalInput(tanggal) {
+    return [
+        tanggal.getFullYear(),
+        String(tanggal.getMonth() + 1).padStart(2, "0"),
+        String(tanggal.getDate()).padStart(2, "0")
+    ].join("-");
+}
+
+function siapkanFilterLaporan() {
+    const tanggalAkhir = new Date();
+    const tanggalAwal = new Date(tanggalAkhir.getFullYear(), tanggalAkhir.getMonth(), 1);
+    const inputAwal = document.getElementById("report-start-date");
+    const inputAkhir = document.getElementById("report-end-date");
+    if (!inputAwal.value) inputAwal.value = formatTanggalInput(tanggalAwal);
+    if (!inputAkhir.value) inputAkhir.value = formatTanggalInput(tanggalAkhir);
+}
+
+function isiOpsiFilterLaporan(id, items, labelAwal) {
+    const select = document.getElementById(id);
+    const pilihanSaatIni = select.value;
+    select.replaceChildren(new Option(labelAwal, ""));
+    (Array.isArray(items) ? items : []).forEach(item => {
+        select.add(new Option(item.nama, String(item.id)));
+    });
+    if ([...select.options].some(option => option.value === pilihanSaatIni)) {
+        select.value = pilihanSaatIni;
+    }
+}
+
+async function muatLaporanManajemen() {
+    if (!memilikiIzin("reports:summary") || reportRequestPending) return;
+    siapkanFilterLaporan();
+
+    const tombol = document.getElementById("apply-report-filter");
+    const feedback = document.getElementById("report-feedback");
+    const filterControls = [...document.querySelectorAll("#report-management-controls input, #report-management-controls select, #report-management-controls button")];
+    reportRequestPending = true;
+    filterControls.forEach(control => { control.disabled = true; });
+    tombol.disabled = true;
+    feedback.textContent = "Memuat laporan dari database...";
+    try {
+        const hasil = cekHasilSupabase(await supabaseClient.rpc("clinic_management_report", {
+            p_start_date: document.getElementById("report-start-date").value || null,
+            p_end_date: document.getElementById("report-end-date").value || null,
+            p_poli_id: document.getElementById("report-poli").value || null,
+            p_doctor_id: document.getElementById("report-doctor").value || null
+        }));
+        if (!Object.prototype.hasOwnProperty.call(hasil, "completion_rate")) {
+            throw new Error("Skema laporan belum diperbarui. Terapkan nexmeda-clinic-management-report-migration.sql.");
+        }
+        managementReport = hasil;
+        isiOpsiFilterLaporan("report-poli", hasil.filters && hasil.filters.polis, "Semua poli");
+        isiOpsiFilterLaporan("report-doctor", hasil.filters && hasil.filters.doctors, "Semua dokter");
+        feedback.textContent = "Laporan berhasil diperbarui dari data Supabase.";
+        tampilkanLaporan();
+    } catch (kesalahan) {
+        console.error("Laporan manajemen gagal dimuat:", kesalahan);
+        managementReport = null;
+        feedback.textContent = `Laporan gagal dimuat: ${kesalahan.message || "Kesalahan tidak diketahui."} Pastikan nexmeda-clinic-management-report-migration.sql sudah diterapkan setelah migrasi RBAC.`;
+        tampilkanLaporan();
+    } finally {
+        filterControls.forEach(control => { control.disabled = false; });
+        reportRequestPending = false;
+    }
+}
+
+document.getElementById("apply-report-filter").addEventListener("click", function () {
+    const awal = document.getElementById("report-start-date").value;
+    const akhir = document.getElementById("report-end-date").value;
+    if (awal && akhir && awal > akhir) {
+        document.getElementById("report-feedback").textContent =
+            "Tanggal mulai tidak boleh melewati tanggal akhir.";
+        return;
+    }
+    void muatLaporanManajemen();
+});
+
+document.getElementById("reset-report-filter").addEventListener("click", function () {
+    const hariIni = new Date();
+    const awalBulan = new Date(hariIni.getFullYear(), hariIni.getMonth(), 1);
+    document.getElementById("report-start-date").value = formatTanggalInput(awalBulan);
+    document.getElementById("report-end-date").value = formatTanggalInput(hariIni);
+    document.getElementById("report-poli").value = "";
+    document.getElementById("report-doctor").value = "";
+    document.getElementById("report-feedback").textContent = "";
+    void muatLaporanManajemen();
+});
+
+function escapeCsvValue(value) {
+    let text = String(value === null || value === undefined ? "" : value);
+    if (/^[\t\r ]*[=+\-@]/.test(text)) text = "'" + text;
+    return `"${text.replace(/"/g, '""')}"`;
+}
+
+document.getElementById("export-laporan-csv").addEventListener("click", function () {
+    if (!managementReport) return;
+    const report = managementReport;
+    const rows = [
+        ["Laporan manajemen NEXMEDA"],
+        ["Periode", document.getElementById("report-period").textContent],
+        ["Poli", document.getElementById("report-poli").selectedOptions[0]?.textContent || "Semua poli"],
+        ["Dokter", document.getElementById("report-doctor").selectedOptions[0]?.textContent || "Semua dokter"],
+        ["Pasien dengan kunjungan", report.total_patients],
+        ["Jumlah kunjungan", report.total_visits],
+        ["Kunjungan selesai", report.completed_visits],
+        ["Tingkat penyelesaian", `${Number(report.completion_rate || 0).toLocaleString("id-ID", { maximumFractionDigits: 1 })}%`],
+        ["Kunjungan batal", report.cancelled_visits],
+        ["Pemeriksaan tercatat", report.completed_examinations],
+        ["Resep tercatat", report.total_prescriptions],
+        ["Unit obat diserahkan", report.dispensed_quantity],
+        [],
+        ["Status kunjungan"],
+        ["Status", "Jumlah"]
+    ];
+    const tambahBagian = (judul, items) => {
+        rows.push([], [judul], ["Kategori", "Jumlah"]);
+        (Array.isArray(items) ? items : []).forEach(item => {
+            rows.push([item.label, item.jumlah]);
+        });
+    };
+    (Array.isArray(report.visit_status) ? report.visit_status : []).forEach(item => {
+        rows.push([item.label, item.jumlah]);
+    });
+    tambahBagian("Kunjungan berdasarkan poli", report.visits_by_poli);
+    tambahBagian("Kunjungan berdasarkan dokter", report.visits_by_doctor);
+    tambahBagian("Jenis pembayaran", report.payment_types);
+    tambahBagian("Sepuluh diagnosis terbanyak", report.top_diagnoses);
+    tambahBagian("Obat yang telah diserahkan (unit)", report.medicines_dispensed);
+    tambahBagian("Tren kunjungan per bulan", report.visits_by_month);
+
+    const csv = "\uFEFF" + rows.map(row => row.map(escapeCsvValue).join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    const awal = document.getElementById("report-start-date").value || "semua-tanggal";
+    const akhir = document.getElementById("report-end-date").value || "semua-tanggal";
+    link.download = `nexmeda-laporan-${awal}-sampai-${akhir}.csv`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+function tampilkanBarisLaporan(id, items, emptyMessage) {
+    const tbody = document.getElementById(id);
+    if (!Array.isArray(items) || items.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="2" class="report-empty">${escapeHTML(emptyMessage)}</td></tr>`;
+        return;
+    }
+    tbody.innerHTML = items.map(item => `
+        <tr>
+            <td>${escapeHTML(item.label || "Tidak diketahui")}</td>
+            <td>${new Intl.NumberFormat("id-ID").format(Number(item.jumlah) || 0)}</td>
+        </tr>
+    `).join("");
+}
+
 function tampilkanLaporan() {
     const laporan = document.getElementById("isi-laporan");
-    const summary = dashboardSummary || {};
     const aggregateAccess = memilikiIzin("reports:summary");
-    const statusRows = aggregateAccess && Array.isArray(summary.visit_status)
-        ? summary.visit_status.map(item => [item.status, Number(item.jumlah)])
+    const report = aggregateAccess ? managementReport : null;
+    const controls = document.getElementById("report-management-controls");
+    const managementSections = document.getElementById("report-management-sections");
+    const exportButton = document.getElementById("export-laporan-csv");
+    controls.hidden = !aggregateAccess;
+    managementSections.hidden = !aggregateAccess;
+    exportButton.hidden = !aggregateAccess;
+    exportButton.disabled = !report;
+    if (aggregateAccess) siapkanFilterLaporan();
+
+    const statusRows = report && Array.isArray(report.visit_status)
+        ? report.visit_status.map(item => [item.label, Number(item.jumlah)])
         : Object.entries(kunjungan.reduce((rekap, item) => {
             const status = String(item.statusAntrean || item.status || "Belum ditentukan").trim() || "Belum ditentukan";
             rekap[status] = (rekap[status] || 0) + 1;
             return rekap;
         }, {}));
-    const jumlahPasien = aggregateAccess ? Number(summary.total_patients || 0) : pasien.length;
-    const jumlahKunjungan = aggregateAccess ? Number(summary.total_visits || 0) : kunjungan.length;
+    const jumlahPasien = report ? Number(report.total_patients || 0) : (aggregateAccess ? null : pasien.length);
+    const jumlahKunjungan = report ? Number(report.total_visits || 0) : (aggregateAccess ? null : kunjungan.length);
     const formatJumlah = jumlah => new Intl.NumberFormat("id-ID").format(jumlah);
     const tanggalTerbit = new Intl.DateTimeFormat("id-ID", {
         day: "numeric",
@@ -2543,18 +2757,28 @@ function tampilkanLaporan() {
     document.getElementById("report-date").textContent = tanggalTerbit;
     document.getElementById("report-author").textContent =
         sesiAktif ? sesiAktif.nama : "Petugas NEXMEDA";
+    document.getElementById("report-period").textContent = aggregateAccess
+        ? `${document.getElementById("report-start-date").value || "Semua tanggal"} – ${document.getElementById("report-end-date").value || "Semua tanggal"}`
+        : "Seluruh periode";
 
     const indikator = [
-        { label: "Pasien terdaftar", jumlah: jumlahPasien, detail: "Total data pasien" },
-        { label: "Kunjungan", jumlah: jumlahKunjungan, detail: "Seluruh status layanan" },
-        { label: "Pemeriksaan", jumlah: aggregateAccess ? Number(summary.completed_examinations || 0) : pemeriksaan.length, detail: "Catatan pemeriksaan" },
-        { label: "Resep", jumlah: aggregateAccess ? Number(summary.total_prescriptions || 0) : resep.length, detail: "Resep tercatat" }
+        { label: aggregateAccess ? "Pasien berkunjung" : "Pasien terdaftar", jumlah: jumlahPasien, detail: aggregateAccess ? "Pasien unik dengan kunjungan selain batal" : "Total data pasien" },
+        { label: "Kunjungan", jumlah: jumlahKunjungan, detail: aggregateAccess ? "Sesuai filter laporan" : "Seluruh status layanan" },
+        ...(aggregateAccess ? [
+            { label: "Kunjungan selesai", jumlah: report ? Number(report.completed_visits || 0) : null, detail: "Status selesai pada periode terpilih" },
+            { label: "Tingkat penyelesaian", jumlah: report ? Number(report.completion_rate || 0) : null, format: "percent", detail: "Kunjungan selesai dari seluruh kunjungan" },
+            { label: "Kunjungan batal", jumlah: report ? Number(report.cancelled_visits || 0) : null, detail: "Status batal pada periode terpilih" }
+        ] : []),
+        { label: "Pemeriksaan", jumlah: report ? Number(report.completed_examinations || 0) : (aggregateAccess ? null : pemeriksaan.length), detail: "Catatan pemeriksaan" },
+        { label: "Resep", jumlah: report ? Number(report.total_prescriptions || 0) : (aggregateAccess ? null : resep.length), detail: aggregateAccess ? `${formatJumlah(report ? Number(report.dispensed_quantity || 0) : 0)} unit obat diserahkan` : "Resep tercatat" }
     ];
 
     laporan.innerHTML = indikator.map(item => `
         <div class="report-metric">
             <span>${escapeHTML(item.label)}</span>
-            <strong>${formatJumlah(item.jumlah)}</strong>
+            <strong>${item.jumlah === null ? "–" : item.format === "percent"
+                ? `${new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 }).format(item.jumlah)}%`
+                : formatJumlah(item.jumlah)}</strong>
             <small>${escapeHTML(item.detail)}</small>
         </div>
     `).join("");
@@ -2566,24 +2790,37 @@ function tampilkanLaporan() {
     if (daftarStatus.length === 0) {
         tabelStatus.innerHTML = `
             <tr>
-                <td colspan="3" class="report-empty">Belum ada data kunjungan.</td>
+                <td colspan="3" class="report-empty">${aggregateAccess && !report ? "Terapkan filter untuk memuat laporan." : "Belum ada data kunjungan."}</td>
             </tr>
         `;
-        return;
+    } else {
+        tabelStatus.innerHTML = daftarStatus.map(([status, jumlah]) => {
+            const proporsi = jumlahKunjungan
+                ? Math.round((jumlah / jumlahKunjungan) * 100)
+                : 0;
+            return `
+                <tr>
+                    <td>${escapeHTML(status)}</td>
+                    <td>${formatJumlah(jumlah)}</td>
+                    <td>${proporsi}%</td>
+                </tr>
+            `;
+        }).join("");
     }
 
-    tabelStatus.innerHTML = daftarStatus.map(([status, jumlah]) => {
-        const proporsi = jumlahKunjungan
-            ? Math.round((jumlah / jumlahKunjungan) * 100)
-            : 0;
-        return `
-            <tr>
-                <td>${escapeHTML(status)}</td>
-                <td>${formatJumlah(jumlah)}</td>
-                <td>${proporsi}%</td>
-            </tr>
-        `;
-    }).join("");
+    if (aggregateAccess) {
+        tampilkanBarChartReport("report-month-chart", report && report.visits_by_month);
+        tampilkanBarChartReport("report-poli-chart", report && report.visits_by_poli);
+        tampilkanBarisLaporan("report-visits-by-doctor", report && report.visits_by_doctor, "Belum ada data dokter.");
+        tampilkanBarisLaporan("report-payment-types", report && report.payment_types, "Belum ada data pembayaran.");
+        tampilkanBarisLaporan("report-top-diagnoses", report && report.top_diagnoses, "Belum ada diagnosis pada periode ini.");
+        tampilkanBarisLaporan("report-medicines-dispensed", report && report.medicines_dispensed, "Belum ada obat yang diserahkan pada periode ini.");
+    }
+}
+
+function tampilkanBarChartReport(id, items) {
+    const container = document.getElementById(id);
+    container.innerHTML = renderBarChart(items, "Belum ada data untuk filter ini.");
 }
 
 // =====================================

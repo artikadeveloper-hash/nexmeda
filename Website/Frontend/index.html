@@ -12,7 +12,7 @@
     <link rel="manifest" href="manifest.json">
     <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="assets/icon.svg">
-    <link rel="stylesheet" href="style.css?v=20261211-medical-login">
+    <link rel="stylesheet" href="style.css?v=20261211-clinic-management">
 </head>
 <body>
 
@@ -1158,10 +1158,39 @@
                     </div>
 
                     <div class="report-actions">
-                        <span>Siap dicetak atau disimpan sebagai PDF</span>
+                        <span>Ekspor laporan agregat tanpa identitas pasien</span>
+                        <button class="btn-secondary" id="export-laporan-csv" type="button" hidden>
+                            Ekspor Excel (CSV)
+                        </button>
                         <button class="btn-primary" id="cetak-laporan" type="button">
                             Cetak / Simpan PDF
                         </button>
+                    </div>
+
+                    <div class="report-filters" id="report-management-controls" hidden>
+                        <div class="form-group">
+                            <label for="report-start-date">Tanggal mulai</label>
+                            <input type="date" id="report-start-date">
+                        </div>
+                        <div class="form-group">
+                            <label for="report-end-date">Tanggal akhir</label>
+                            <input type="date" id="report-end-date">
+                        </div>
+                        <div class="form-group">
+                            <label for="report-poli">Poli</label>
+                            <select id="report-poli">
+                                <option value="">Semua poli</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="report-doctor">Dokter</label>
+                            <select id="report-doctor">
+                                <option value="">Semua dokter</option>
+                            </select>
+                        </div>
+                        <button class="btn-primary" id="apply-report-filter" type="button">Terapkan Filter</button>
+                        <button class="btn-secondary" id="reset-report-filter" type="button">Atur Ulang Filter</button>
+                        <p id="report-feedback" role="status" aria-live="polite"></p>
                     </div>
 
                     <article class="report-sheet" aria-labelledby="report-title">
@@ -1175,7 +1204,7 @@
                                 </div>
                             </div>
                             <div class="report-meta">
-                                <p><span>Cakupan data</span><strong>Seluruh periode</strong></p>
+                                <p><span>Cakupan data</span><strong id="report-period">Seluruh periode</strong></p>
                                 <p><span>Tanggal diterbitkan</span><strong id="report-date">-</strong></p>
                                 <p><span>Disusun oleh</span><strong id="report-author">-</strong></p>
                             </div>
@@ -1185,7 +1214,7 @@
                             <div class="report-section-heading">
                                 <div>
                                     <h4 id="report-summary-heading">Ikhtisar indikator</h4>
-                                    <p>Jumlah data yang tercatat dalam sistem saat laporan dibuat.</p>
+                                    <p>Jumlah data pelayanan pada periode dan filter yang dipilih.</p>
                                 </div>
                             </div>
                             <div class="report-metrics" id="isi-laporan"></div>
@@ -1195,7 +1224,7 @@
                             <div class="report-section-heading">
                                 <div>
                                     <h4 id="report-status-heading">Rincian status kunjungan</h4>
-                                    <p>Distribusi status dari seluruh kunjungan yang tercatat.</p>
+                                    <p>Distribusi status kunjungan pada periode dan filter yang dipilih.</p>
                                 </div>
                             </div>
                             <div class="table-wrapper report-table-wrapper">
@@ -1211,6 +1240,88 @@
                                 </table>
                             </div>
                         </section>
+
+                        <div id="report-management-sections" hidden>
+                            <section class="report-section" aria-labelledby="report-trends-heading">
+                                <div class="report-section-heading">
+                                    <div>
+                                        <h4 id="report-trends-heading">Tren kunjungan bulanan</h4>
+                                        <p>Jumlah kunjungan per bulan pada periode dan filter terpilih.</p>
+                                    </div>
+                                </div>
+                                <div class="report-bars" id="report-month-chart"></div>
+                            </section>
+
+                            <section class="report-section" aria-labelledby="report-poli-heading">
+                                <div class="report-section-heading">
+                                    <div>
+                                        <h4 id="report-poli-heading">Kunjungan berdasarkan poli</h4>
+                                        <p>Perbandingan volume layanan antar poli.</p>
+                                    </div>
+                                </div>
+                                <div class="report-bars" id="report-poli-chart"></div>
+                            </section>
+
+                            <section class="report-section" aria-labelledby="report-doctor-heading">
+                                <div class="report-section-heading">
+                                    <div>
+                                        <h4 id="report-doctor-heading">Kunjungan berdasarkan dokter</h4>
+                                        <p>Jumlah kunjungan yang ditugaskan kepada setiap dokter.</p>
+                                    </div>
+                                </div>
+                                <div class="table-wrapper report-table-wrapper">
+                                    <table class="report-table">
+                                        <thead><tr><th>Dokter</th><th>Jumlah kunjungan</th></tr></thead>
+                                        <tbody id="report-visits-by-doctor"></tbody>
+                                    </table>
+                                </div>
+                            </section>
+
+                            <section class="report-section" aria-labelledby="report-payment-heading">
+                                <div class="report-section-heading">
+                                    <div>
+                                        <h4 id="report-payment-heading">Jenis pembayaran</h4>
+                                        <p>Distribusi kunjungan Umum dan BPJS.</p>
+                                    </div>
+                                </div>
+                                <div class="table-wrapper report-table-wrapper">
+                                    <table class="report-table">
+                                        <thead><tr><th>Jenis pembayaran</th><th>Jumlah kunjungan</th></tr></thead>
+                                        <tbody id="report-payment-types"></tbody>
+                                    </table>
+                                </div>
+                            </section>
+
+                            <section class="report-section" aria-labelledby="report-diagnosis-heading">
+                                <div class="report-section-heading">
+                                    <div>
+                                        <h4 id="report-diagnosis-heading">Sepuluh diagnosis terbanyak</h4>
+                                        <p>Rekap diagnosis pada kunjungan terpilih, tanpa identitas pasien.</p>
+                                    </div>
+                                </div>
+                                <div class="table-wrapper report-table-wrapper">
+                                    <table class="report-table">
+                                        <thead><tr><th>Kode dan diagnosis</th><th>Jumlah</th></tr></thead>
+                                        <tbody id="report-top-diagnoses"></tbody>
+                                    </table>
+                                </div>
+                            </section>
+
+                            <section class="report-section" aria-labelledby="report-medicine-heading">
+                                <div class="report-section-heading">
+                                    <div>
+                                        <h4>Penggunaan obat yang telah diserahkan</h4>
+                                        <p>Jumlah unit berdasarkan resep berstatus Selesai.</p>
+                                    </div>
+                                </div>
+                                <div class="table-wrapper report-table-wrapper">
+                                    <table class="report-table">
+                                        <thead><tr><th>Obat</th><th>Jumlah unit</th></tr></thead>
+                                        <tbody id="report-medicines-dispensed"></tbody>
+                                    </table>
+                                </div>
+                            </section>
+                        </div>
 
                         <footer class="report-footer">
                             <p>Catatan: laporan ini dibuat otomatis dari data yang tersimpan di aplikasi pada saat diterbitkan.</p>
@@ -1261,6 +1372,6 @@
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js?v=20261207-supabase"></script>
-    <script src="script.js?v=20261211-pharmacy-stock"></script>
+    <script src="script.js?v=20261211-clinic-management-v2"></script>
 </body>
 </html>
