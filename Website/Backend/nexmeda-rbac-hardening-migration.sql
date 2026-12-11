@@ -13,6 +13,21 @@ alter table public.profiles add constraint profiles_role_check
 alter table public.profiles
   add column if not exists aktif boolean not null default true;
 
+with exact_medicine_matches as (
+  select p.id as prescription_id, min(m.id) as medicine_id
+  from public.prescriptions p
+  join public.medicines m
+    on lower(btrim(m.nama_obat)) = lower(btrim(p.nama_obat))
+  where p.obat_id is null
+    and p.status in ('Menunggu','Diproses')
+  group by p.id
+  having count(m.id) = 1
+)
+update public.prescriptions p
+set obat_id = matches.medicine_id
+from exact_medicine_matches matches
+where p.id = matches.prescription_id;
+
 create or replace function public.current_user_role()
 returns text
 language sql
