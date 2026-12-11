@@ -52,7 +52,9 @@ const sedangEdit = {
     pasien: null,
     kunjungan: null,
     soap: null,
-    resep: null
+    resep: null,
+    diagnosis: null,
+    obat: null
 };
 
 const pemetaanTabel = {
@@ -252,14 +254,12 @@ function simpanData() {
     const peran = sesiAktif.role;
     const dataSaatSimpan = {
         pasien: JSON.parse(JSON.stringify(pasien)),
-        kunjungan: JSON.parse(JSON.stringify(kunjungan)),
         pemeriksaan: JSON.parse(JSON.stringify(pemeriksaan)),
         resep: JSON.parse(JSON.stringify(resep))
     };
     const tugasSimpan = antreanSimpan.then(async function () {
         const daftar = [
             { kunci: "pasien", data: dataSaatSimpan.pasien, bolehSimpan: memilikiIzin("patients:manage") },
-            { kunci: "kunjungan", data: dataSaatSimpan.kunjungan, bolehSimpan: memilikiIzin("visits:manage") },
             { kunci: "pemeriksaan", data: dataSaatSimpan.pemeriksaan, bolehSimpan: memilikiIzin("examinations:write") },
             { kunci: "resep", data: dataSaatSimpan.resep, bolehSimpan: memilikiIzin("prescriptions:write") }
         ];
@@ -364,7 +364,7 @@ async function muatDataSupabase() {
         }[kunci]));
     });
 
-    if (sesiAktif.role === "petugas_pendaftaran") {
+    if (["petugas_pendaftaran", "perawat"].includes(sesiAktif.role)) {
         akunDokter = cekHasilSupabase(await supabaseClient
             .from("profiles")
             .select("id,nama,email")
@@ -482,11 +482,11 @@ const konfigurasiPeran = Object.freeze({
     administrator: {
         label: "Administrator",
         pages: ["dashboard", "akun-pengguna", "laporan", "satusehat"],
-        permissions: ["users:manage", "reports:summary", "data:import", "integration:manage"],
+        permissions: ["users:manage", "reports:summary", "integration:overview"],
         stats: ["pasien", "kunjungan", "pemeriksaan", "resep"],
         showRecentVisits: false,
         dashboardTitle: "Dashboard Administrator",
-        dashboardDescription: "Kelola akun, konfigurasi akses, dan pantau status sistem."
+        dashboardDescription: "Kelola akun petugas, pantau aktivitas akun, dan lihat informasi integrasi klinik."
     },
     petugas_pendaftaran: {
         label: "Petugas Pendaftaran",
@@ -1100,6 +1100,7 @@ function aturTampilanPeran() {
     document.getElementById("aksi-heading-resep").hidden =
         !bolehKelola("resep") && !memilikiIzin("prescriptions:dispense");
     document.getElementById("aksi-heading-diagnosis").hidden = !bolehKelola("diagnosis");
+    document.getElementById("aksi-heading-obat").hidden = !bolehKelola("obat");
 
     document.getElementById("panel-form-pasien").hidden = !bolehKelola("pasien");
     document.getElementById("panel-form-kunjungan").hidden = !bolehKelola("kunjungan");
@@ -1222,6 +1223,20 @@ const konfigurasiEdit = {
         batal: "batal-edit-resep",
         labelTambah: "Simpan Resep",
         labelEdit: "Perbarui Resep"
+    },
+    diagnosis: {
+        form: "form-diagnosis",
+        tombol: "submit-diagnosis",
+        batal: "batal-edit-diagnosis",
+        labelTambah: "Simpan Diagnosis",
+        labelEdit: "Perbarui Diagnosis"
+    },
+    obat: {
+        form: "form-obat",
+        tombol: "submit-obat",
+        batal: "batal-edit-obat",
+        labelTambah: "Tambah Obat",
+        labelEdit: "Perbarui Data Obat"
     }
 };
 
@@ -1310,6 +1325,7 @@ pasangAksiTabel("tabel-soap", "soap", function (id) {
     const data = pemeriksaan.find(item => item.id === id);
     if (!data) return;
 
+    mulaiEdit("soap", id);
     bukaHalaman("pemeriksaan");
     document.getElementById("kunjungan-soap").value = data.kunjunganId || "";
     document.getElementById("subjective").value = data.subjective;
@@ -1329,7 +1345,6 @@ pasangAksiTabel("tabel-soap", "soap", function (id) {
     document.getElementById("catatan-pemeriksaan").value = data.catatanPemeriksaan || "";
     document.getElementById("keluhan-utama").value = data.keluhanUtama || "";
     document.getElementById("riwayat-penyakit").value = data.riwayatPenyakit || "";
-    mulaiEdit("soap", id);
     document.getElementById("form-soap").scrollIntoView({ behavior: "smooth" });
 });
 
@@ -1337,12 +1352,12 @@ pasangAksiTabel("tabel-resep", "resep", function (id) {
     const data = resep.find(item => item.id === id);
     if (!data) return;
 
+    mulaiEdit("resep", id);
     bukaHalaman("resep");
     document.getElementById("kunjungan-resep").value = data.kunjunganId || "";
     document.getElementById("nama-obat").value = data.obatId ? String(data.obatId) : "";
     document.getElementById("dosis").value = data.dosis;
     document.getElementById("jumlah-obat").value = data.jumlah;
-    mulaiEdit("resep", id);
     document.getElementById("form-resep").scrollIntoView({ behavior: "smooth" });
 });
 
@@ -1540,7 +1555,7 @@ function isiPilihanPasien() {
     const pilihanObat = document.getElementById("nama-obat");
     if (pilihanObat) {
         const obatTerpilih = pilihanObat.value;
-        const tanggalHariIni = new Date().toISOString().slice(0, 10);
+        const tanggalHariIni = formatTanggalInput(new Date());
         const obatTersedia = medicines.filter(obat =>
             Number(obat.stok) > 0 &&
             (!obat.tanggal_kedaluwarsa || obat.tanggal_kedaluwarsa >= tanggalHariIni)
@@ -1573,7 +1588,13 @@ function isiPilihanPasien() {
     ["kunjungan-soap", "kunjungan-resep"].forEach(id => {
         const select = document.getElementById(id);
         select.innerHTML = '<option value="">Pilih kunjungan yang ditugaskan kepada Anda</option>';
-        dataUntukSesi(kunjungan).forEach(item => {
+        const idKunjunganEdit = id === "kunjungan-soap"
+            ? pemeriksaan.find(item => item.id === sedangEdit.soap)?.kunjunganId
+            : resep.find(item => item.id === sedangEdit.resep)?.kunjunganId;
+        const kunjunganTersedia = dataUntukSesi(kunjungan).filter(item =>
+            !["Selesai", "Batal"].includes(item.statusAntrean) || Number(item.id) === Number(idKunjunganEdit)
+        );
+        kunjunganTersedia.forEach(item => {
             const dataPasien = pasien.find(p => p.id === Number(item.pasienId));
             if (!dataPasien) {
                 return;
@@ -1584,6 +1605,9 @@ function isiPilihanPasien() {
                 </option>
             `;
         });
+        if (kunjunganTersedia.length === 0) {
+            select.innerHTML += '<option value="" disabled>Belum ada kunjungan aktif yang ditugaskan</option>';
+        }
     });
 
     const pilihanTriase = document.getElementById("kunjungan-triage");
@@ -1591,13 +1615,24 @@ function isiPilihanPasien() {
         pilihanTriase.innerHTML = '<option value="">Pilih kunjungan antrean</option>';
         dataUntukSesi(kunjungan)
             .filter(item => !["Selesai","Batal"].includes(item.statusAntrean))
+            .filter(item => {
+                const record = triageRecords.find(row => Number(row.visit_id) === Number(item.id));
+                return !record || record.nurse_id === sesiAktif.id;
+            })
             .forEach(item => {
                 const dataPasien = pasien.find(p => p.id === Number(item.pasienId));
                 if (!dataPasien) return;
                 pilihanTriase.innerHTML += `<option value="${Number(item.id)}">${escapeHTML(item.noKunjungan)} - ${escapeHTML(dataPasien.nama)}</option>`;
             });
         if (pilihanTriase.options.length === 1) {
-            pilihanTriase.innerHTML += '<option value="" disabled>Belum ada antrean aktif</option>';
+            const triageOwnedByOtherNurse = dataUntukSesi(kunjungan).some(item => {
+                if (["Selesai","Batal"].includes(item.statusAntrean)) return false;
+                const record = triageRecords.find(row => Number(row.visit_id) === Number(item.id));
+                return record && record.nurse_id !== sesiAktif.id;
+            });
+            pilihanTriase.innerHTML += `<option value="" disabled>${triageOwnedByOtherNurse
+                ? "Triase antrean aktif sudah dicatat perawat lain"
+                : "Belum ada antrean aktif"}</option>`;
         }
     }
 }
@@ -1711,14 +1746,27 @@ function tampilkanKunjungan() {
         const statusAntrean = k.statusAntrean || "Menunggu";
         const bolehUbahStatus = memilikiIzin("visits:status");
         const statusRole = sesiAktif.role === "petugas_pendaftaran"
-            ? ["Menunggu", "Dipanggil", "Sedang Dilayani", "Selesai", "Batal"]
+            ? ["Menunggu", "Dipanggil"].includes(statusAntrean)
+                ? ["Menunggu", "Dipanggil", "Batal"]
+                : [statusAntrean]
             : sesiAktif.role === "perawat"
-                ? ["Menunggu", "Dipanggil", "Sedang Dilayani"]
+                ? statusAntrean === "Menunggu"
+                    ? ["Menunggu", "Dipanggil", "Sedang Dilayani"]
+                    : statusAntrean === "Dipanggil"
+                        ? ["Dipanggil", "Sedang Dilayani"]
+                        : statusAntrean === "Sedang Dilayani" ? ["Sedang Dilayani"] : [statusAntrean]
                 : sesiAktif.role === "dokter"
-                    ? ["Menunggu", "Dipanggil", "Sedang Dilayani", "Selesai"]
+                    ? statusAntrean === "Sedang Dilayani"
+                        ? ["Sedang Dilayani", "Selesai"]
+                        : ["Menunggu", "Dipanggil"].includes(statusAntrean)
+                            ? [statusAntrean, "Sedang Dilayani"]
+                            : [statusAntrean]
                     : [statusAntrean];
         const statusOptions = [...new Set([statusAntrean, ...statusRole])];
         const statusTerminal = ["Selesai", "Batal"].includes(statusAntrean);
+        const dapatUbahStatus = bolehUbahStatus && !statusTerminal && statusRole.length > 1;
+        const dapatEditPendaftaran = bolehKelola("kunjungan") &&
+            ["Menunggu", "Dipanggil"].includes(statusAntrean);
         tabel.innerHTML += `
             <tr>
                 <td>${escapeHTML(k.noKunjungan)}</td>
@@ -1730,13 +1778,15 @@ function tampilkanKunjungan() {
                 <td>
                     <select class="visit-queue-status" data-visit-id="${Number(k.id)}"
                         aria-label="Status antrean ${escapeHTML(k.noKunjungan)}"
-                        ${(bolehUbahStatus && !statusTerminal) ? "" : "disabled"}>
+                        ${dapatUbahStatus ? "" : "disabled"}>
                         ${statusOptions.map(nilai =>
                             `<option value="${nilai}" ${statusAntrean === nilai ? "selected" : ""}>${nilai}</option>`
                         ).join("")}
                     </select>
                 </td>
-                ${kolomAksi(k.id, "kunjungan")}
+                ${dapatEditPendaftaran
+                    ? `<td><div class="row-actions">${tombolAksi(k.id)}</div></td>`
+                    : (bolehKelola("kunjungan") ? "<td>-</td>" : "")}
             </tr>
         `;
     });
@@ -1808,7 +1858,7 @@ document.getElementById("kunjungan-triage").addEventListener("change", function(
 
 document.getElementById("form-triage").addEventListener("submit", async function(event) {
     event.preventDefault();
-    if (!["perawat","administrator"].includes(sesiAktif.role)) return;
+    if (!sesiAktif || sesiAktif.role !== "perawat") return;
 
     const visitId = Number(document.getElementById("kunjungan-triage").value);
     const visit = kunjungan.find(item => item.id === visitId);
@@ -1891,8 +1941,9 @@ document.getElementById("form-soap").addEventListener("submit", async function(e
 
     const kunjunganId = Number(document.getElementById("kunjungan-soap").value);
     const dataKunjungan = kunjungan.find(item => item.id === kunjunganId);
-    if (!dataKunjungan || (sesiAktif.role === "dokter" && dataKunjungan.dokterId !== sesiAktif.id)) {
-        alert("Pilih kunjungan yang ditugaskan kepada akun dokter Anda.");
+    if (!dataKunjungan || (sesiAktif.role === "dokter" && dataKunjungan.dokterId !== sesiAktif.id) ||
+        (sedangEdit.soap === null && ["Selesai","Batal"].includes(dataKunjungan.statusAntrean))) {
+        alert("Pilih kunjungan aktif yang ditugaskan kepada akun dokter Anda.");
         return;
     }
 
@@ -2045,7 +2096,8 @@ document.getElementById("form-resep").addEventListener("submit", async function(
     const kunjunganId = Number(document.getElementById("kunjungan-resep").value);
     const dataKunjungan = kunjungan.find(item => item.id === kunjunganId);
     if (!dataKunjungan || dataKunjungan.dokterId !== sesiAktif.id ||
-        ["Selesai","Batal"].includes(dataKunjungan.statusAntrean)) {
+        (sedangEdit.resep === null && ["Selesai","Batal"].includes(dataKunjungan.statusAntrean)) ||
+        (sedangEdit.resep !== null && dataKunjungan.statusAntrean === "Batal")) {
         alert("Pilih kunjungan yang ditugaskan kepada akun dokter Anda.");
         return;
     }
@@ -2129,7 +2181,7 @@ function tampilkanResep() {
     if (dataTampil.length === 0) {
         tabel.innerHTML = `
             <tr>
-                <td colspan="${bolehKelola("resep") ? 6 : 5}">Belum ada resep obat yang tercatat.</td>
+                <td colspan="${bolehKelola("resep") || memilikiIzin("prescriptions:dispense") ? 6 : 5}">Belum ada resep obat yang tercatat.</td>
             </tr>
         `;
         return;
@@ -2137,7 +2189,9 @@ function tampilkanResep() {
 
     dataTampil.forEach(r => {
         const dapatKelolaApotek = memilikiIzin("prescriptions:dispense");
-        const dapatEditDokter = bolehKelola("resep") && r.statusResep === "Menunggu";
+        const kunjunganResep = kunjungan.find(item => Number(item.id) === Number(r.kunjunganId));
+        const dapatEditDokter = bolehKelola("resep") && r.statusResep === "Menunggu" &&
+            kunjunganResep && kunjunganResep.statusAntrean !== "Batal";
         const aksiApotek = dapatKelolaApotek && ["Menunggu", "Diproses"].includes(r.statusResep)
             ? `<div class="row-actions">
                 ${r.statusResep === "Menunggu"
@@ -2198,7 +2252,11 @@ function tampilkanDiagnosis() {
         String(item.kode_icd10).toLowerCase().includes(kata) ||
         String(item.nama_diagnosis).toLowerCase().includes(kata)
     );
-    tabel.innerHTML = data.length ? data.map(item => {
+    if (!data.length) {
+        tabel.innerHTML = `<tr><td colspan="${bolehKelola("diagnosis") ? 6 : 5}">Belum ada diagnosis ICD-10.</td></tr>`;
+        return;
+    }
+    tabel.innerHTML = data.map(item => {
         const kunjunganData = kunjungan.find(k => k.id === Number(item.kunjungan_id));
         const pasienData = pasien.find(p => p.id === Number(item.pasien_id));
         return `<tr>
@@ -2207,18 +2265,39 @@ function tampilkanDiagnosis() {
             <td>${escapeHTML(item.nama_diagnosis)}</td>
             <td>${escapeHTML(item.kategori)}</td>
             <td>${escapeHTML(kunjunganData?.noKunjungan || "-")}</td>
+            ${kolomAksi(item.id, "diagnosis")}
         </tr>`;
-    }).join("") : '<tr><td colspan="5">Belum ada diagnosis ICD-10.</td></tr>';
+    }).join("");
 }
 
 function isiPilihanDiagnosis() {
     const select = document.getElementById("kunjungan-diagnosis");
     if (!select) return;
     select.innerHTML = '<option value="">Pilih kunjungan</option>';
-    dataUntukSesi(kunjungan).forEach(item => {
+    const diagnosisEdit = diagnoses.find(item => Number(item.id) === Number(sedangEdit.diagnosis));
+    const kunjunganTersedia = dataUntukSesi(kunjungan).filter(item =>
+        !["Selesai", "Batal"].includes(item.statusAntrean) ||
+        Number(item.id) === Number(diagnosisEdit?.kunjungan_id)
+    );
+    kunjunganTersedia.forEach(item => {
         select.innerHTML += `<option value="${item.id}">${escapeHTML(item.noKunjungan)} - ${escapeHTML(item.namaPasien)} (${escapeHTML(item.tanggal)})</option>`;
     });
+    if (kunjunganTersedia.length === 0) {
+        select.innerHTML += '<option value="" disabled>Belum ada kunjungan aktif yang ditugaskan</option>';
+    }
 }
+
+pasangAksiTabel("tabel-diagnosis", "diagnosis", function(id) {
+    const data = diagnoses.find(item => Number(item.id) === id);
+    if (!data) return;
+    mulaiEdit("diagnosis", id);
+    bukaHalaman("diagnosis");
+    document.getElementById("kunjungan-diagnosis").value = String(data.kunjungan_id);
+    document.getElementById("kode-icd10").value = data.kode_icd10;
+    document.getElementById("nama-diagnosis").value = data.nama_diagnosis;
+    document.getElementById("kategori-diagnosis").value = data.kategori || "Utama";
+    document.getElementById("form-diagnosis").scrollIntoView({ behavior: "smooth" });
+});
 
 document.getElementById("form-diagnosis")?.addEventListener("submit", async function(event) {
     event.preventDefault();
@@ -2237,14 +2316,28 @@ document.getElementById("form-diagnosis")?.addEventListener("submit", async func
         kategori: document.getElementById("kategori-diagnosis").value
     };
     if (!payload.kode_icd10 || !payload.nama_diagnosis) return;
+    const sedangMemperbarui = sedangEdit.diagnosis !== null;
+    const button = document.getElementById("submit-diagnosis");
+    button.disabled = true;
     try {
-        const data = cekHasilSupabase(await supabaseClient.from("diagnoses").insert(payload).select().single());
-        diagnoses.unshift(data);
-        this.reset();
+        const hasil = sedangMemperbarui
+            ? await supabaseClient.from("diagnoses").update(payload).eq("id", sedangEdit.diagnosis).select().single()
+            : await supabaseClient.from("diagnoses").insert(payload).select().single();
+        const data = cekHasilSupabase(hasil);
+        if (sedangMemperbarui) {
+            const index = diagnoses.findIndex(item => Number(item.id) === Number(data.id));
+            if (index >= 0) diagnoses[index] = data;
+            batalEdit("diagnosis");
+        } else {
+            diagnoses.unshift(data);
+            this.reset();
+        }
         tampilkanDiagnosis();
-        alert("Diagnosis berhasil disimpan.");
+        alert(sedangMemperbarui ? "Diagnosis berhasil diperbarui." : "Diagnosis berhasil disimpan.");
     } catch (kesalahan) {
-        alert("Diagnosis gagal disimpan: " + (kesalahan.message || "Periksa tabel Supabase."));
+        alert("Diagnosis gagal disimpan: " + (kesalahan.message || "Periksa akses kunjungan dan tabel Supabase."));
+    } finally {
+        button.disabled = false;
     }
 });
 
@@ -2260,8 +2353,8 @@ function tampilkanObat() {
         String(item.nama_obat).toLowerCase().includes(kata)
     );
     tabel.innerHTML = data.length ? data.map(item => {
-        const expired = item.tanggal_kedaluwarsa ? new Date(item.tanggal_kedaluwarsa + "T00:00:00") : null;
-        const kedaluwarsa = expired && expired < new Date();
+        const tanggalHariIni = formatTanggalInput(new Date());
+        const kedaluwarsa = Boolean(item.tanggal_kedaluwarsa && item.tanggal_kedaluwarsa < tanggalHariIni);
         const menipis = Number(item.stok) <= Number(item.stok_minimum);
         return `<tr>
             <td>${escapeHTML(item.kode_obat)}</td>
@@ -2270,9 +2363,23 @@ function tampilkanObat() {
             <td>${Number(item.stok)}</td>
             <td>${escapeHTML(item.tanggal_kedaluwarsa || "-")}</td>
             <td>${kedaluwarsa ? "Kedaluwarsa" : menipis ? "Stok menipis" : "Aman"}</td>
+            ${kolomAksi(item.id, "obat")}
         </tr>`;
-    }).join("") : '<tr><td colspan="6">Belum ada data obat.</td></tr>';
+    }).join("") : `<tr><td colspan="${bolehKelola("obat") ? 7 : 6}">Belum ada data obat.</td></tr>`;
 }
+
+pasangAksiTabel("tabel-obat", "obat", function(id) {
+    const data = medicines.find(item => Number(item.id) === id);
+    if (!data) return;
+    bukaHalaman("obat");
+    document.getElementById("kode-obat").value = data.kode_obat;
+    document.getElementById("nama-medicine").value = data.nama_obat;
+    document.getElementById("satuan-obat").value = data.satuan;
+    document.getElementById("stok-minimum").value = data.stok_minimum;
+    document.getElementById("expired-obat").value = data.tanggal_kedaluwarsa || "";
+    mulaiEdit("obat", id);
+    document.getElementById("form-obat").scrollIntoView({ behavior: "smooth" });
+});
 
 function tampilkanMutasiStok() {
     const tabel = document.getElementById("tabel-mutasi-stok");
@@ -2310,12 +2417,19 @@ document.getElementById("form-obat")?.addEventListener("submit", async function(
         stok_minimum: Number(document.getElementById("stok-minimum").value),
         tanggal_kedaluwarsa: document.getElementById("expired-obat").value || null
     };
+    const sedangMemperbarui = sedangEdit.obat !== null;
     try {
-        cekHasilSupabase(await supabaseClient.from("medicines").insert(payload).select().single());
-        this.reset();
+        if (sedangMemperbarui) {
+            cekHasilSupabase(await supabaseClient.from("medicines").update(payload)
+                .eq("id", sedangEdit.obat).select().single());
+            batalEdit("obat");
+        } else {
+            cekHasilSupabase(await supabaseClient.from("medicines").insert(payload).select().single());
+            this.reset();
+        }
         await muatDataSupabase();
         tampilkanSemuaData();
-        alert("Data obat berhasil disimpan.");
+        alert(sedangMemperbarui ? "Data obat berhasil diperbarui." : "Data obat berhasil disimpan.");
     } catch (kesalahan) {
         alert("Data obat gagal disimpan: " + (kesalahan.message || "Periksa tabel Supabase."));
     }
@@ -2407,8 +2521,9 @@ function tampilkanDashboard() {
     const labels = {
         pasien: pasienRole ? "Profil Saya" : "Pasien Terdaftar",
         kunjungan: summaryRole ? "Kunjungan Hari Ini" :
-            (sesiAktif.role === "petugas_pendaftaran" ? "Total Kunjungan" :
-                (sesiAktif.role === "perawat" ? "Antrean Aktif" : "Kunjungan Ditugaskan")),
+            (sesiAktif.role === "pasien" ? "Kunjungan Saya" :
+                (sesiAktif.role === "petugas_pendaftaran" ? "Total Kunjungan" :
+                    (sesiAktif.role === "perawat" ? "Antrean Aktif" : "Kunjungan Ditugaskan"))),
         pemeriksaan: sesiAktif.role === "perawat" ? "Pemeriksaan Awal" : "Pemeriksaan Tercatat",
         resep: sesiAktif.role === "apoteker" ? "Resep Menunggu" : "Resep Tercatat"
     };
@@ -2767,10 +2882,10 @@ function tampilkanLaporan() {
         ...(aggregateAccess ? [
             { label: "Kunjungan selesai", jumlah: report ? Number(report.completed_visits || 0) : null, detail: "Status selesai pada periode terpilih" },
             { label: "Tingkat penyelesaian", jumlah: report ? Number(report.completion_rate || 0) : null, format: "percent", detail: "Kunjungan selesai dari seluruh kunjungan" },
-            { label: "Kunjungan batal", jumlah: report ? Number(report.cancelled_visits || 0) : null, detail: "Status batal pada periode terpilih" }
+            { label: "Kunjungan batal", jumlah: report ? Number(report.cancelled_visits || 0) : null, detail: "Status batal pada periode terpilih" },
+            { label: "Pemeriksaan", jumlah: report ? Number(report.completed_examinations || 0) : null, detail: "Catatan pemeriksaan pada kunjungan terpilih" },
+            { label: "Resep", jumlah: report ? Number(report.total_prescriptions || 0) : null, detail: aggregateAccess ? `${formatJumlah(report ? Number(report.dispensed_quantity || 0) : 0)} unit obat diserahkan` : "Resep tercatat" }
         ] : []),
-        { label: "Pemeriksaan", jumlah: report ? Number(report.completed_examinations || 0) : (aggregateAccess ? null : pemeriksaan.length), detail: "Catatan pemeriksaan" },
-        { label: "Resep", jumlah: report ? Number(report.total_prescriptions || 0) : (aggregateAccess ? null : resep.length), detail: aggregateAccess ? `${formatJumlah(report ? Number(report.dispensed_quantity || 0) : 0)} unit obat diserahkan` : "Resep tercatat" }
     ];
 
     laporan.innerHTML = indikator.map(item => `

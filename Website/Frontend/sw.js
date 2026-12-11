@@ -1,9 +1,9 @@
-const CACHE_NAME = "nexmeda-v18";
+const CACHE_NAME = "nexmeda-v23";
 const FILES_TO_CACHE = [
     "./",
     "./index.html",
     "./style.css?v=20261211-clinic-management",
-    "./script.js?v=20261211-clinic-management-v2",
+    "./script.js?v=20261211-role-audit-v7",
     "./supabase-config.js?v=20261207-supabase",
     "./manifest.json",
     "./assets/logo-nexmeda.png",

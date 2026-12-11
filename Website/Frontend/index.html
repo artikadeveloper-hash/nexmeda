@@ -1059,7 +1059,8 @@
                                     </select>
                                 </div>
                             </div>
-                            <button type="submit" class="btn-primary">Simpan Diagnosis</button>
+                            <button type="submit" class="btn-primary" id="submit-diagnosis">Simpan Diagnosis</button>
+                            <button type="button" class="btn-secondary" id="batal-edit-diagnosis" hidden>Batal Edit</button>
                         </form>
                     </div>
                     <div class="panel">
@@ -1095,7 +1096,8 @@
                                 <div class="form-group"><label>Stok Minimum</label><input type="number" id="stok-minimum" min="0" value="10" required></div>
                                 <div class="form-group"><label>Tanggal Kedaluwarsa</label><input type="date" id="expired-obat"></div>
                             </div>
-                            <button type="submit" class="btn-primary">Tambah Obat</button>
+                            <button type="submit" class="btn-primary" id="submit-obat">Tambah Obat</button>
+                            <button type="button" class="btn-secondary" id="batal-edit-obat" hidden>Batal Edit</button>
                         </form>
                     </div>
                     <div class="panel" id="panel-stok-obat">
@@ -1132,7 +1134,7 @@
                         <div class="table-header"><h3>Daftar Obat</h3><input type="text" id="cari-obat" placeholder="Cari kode atau nama obat..."></div>
                         <div class="table-wrapper">
                             <table>
-                                <thead><tr><th>Kode</th><th>Nama</th><th>Satuan</th><th>Stok</th><th>Kedaluwarsa</th><th>Status</th></tr></thead>
+                                <thead><tr><th>Kode</th><th>Nama</th><th>Satuan</th><th>Stok</th><th>Kedaluwarsa</th><th>Status</th><th id="aksi-heading-obat">Aksi</th></tr></thead>
                                 <tbody id="tabel-obat"></tbody>
                             </table>
                         </div>
@@ -1372,6 +1374,6 @@
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js?v=20261207-supabase"></script>
-    <script src="script.js?v=20261211-clinic-management-v2"></script>
+    <script src="script.js?v=20261211-role-audit-v7"></script>
 </body>
 </html>
