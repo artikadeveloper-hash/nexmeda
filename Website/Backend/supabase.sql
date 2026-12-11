@@ -15,7 +15,7 @@ create table public.profiles (
     role text not null default 'pasien'
         check (role in (
             'administrator', 'petugas_pendaftaran', 'perawat', 'dokter',
-            'apoteker', 'kepala_klinik', 'pasien'
+            'apoteker', 'billing', 'kepala_klinik', 'pasien'
         )),
     aktif boolean not null default true,
     patient_id bigint unique references public.patients(id) on delete set null

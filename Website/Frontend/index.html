@@ -314,6 +314,26 @@
                     <span class="nav-label">Manajemen Obat</span>
                 </button>
 
+                <button class="nav-link" data-page="billing">
+                    <span class="nav-icon" aria-hidden="true">Rp</span>
+                    <span class="nav-label">Billing &amp; Pembayaran</span>
+                </button>
+
+                <button class="nav-link" data-page="laporan-keuangan">
+                    <span class="nav-icon" aria-hidden="true">Rp</span>
+                    <span class="nav-label">Laporan Keuangan</span>
+                </button>
+
+                <button class="nav-link" data-page="tarif">
+                    <span class="nav-icon" aria-hidden="true">Rp</span>
+                    <span class="nav-label">Tarif Layanan</span>
+                </button>
+
+                <button class="nav-link" data-page="tagihan">
+                    <span class="nav-icon" aria-hidden="true">Rp</span>
+                    <span class="nav-label">Tagihan Saya</span>
+                </button>
+
                 <button class="nav-link" data-page="laporan">
                     <span class="nav-icon" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
@@ -607,6 +627,7 @@
                                         <option value="perawat">Perawat</option>
                                         <option value="dokter">Dokter</option>
                                         <option value="apoteker">Apoteker</option>
+                                        <option value="billing">Billing</option>
                                         <option value="kepala_klinik">Kepala Klinik</option>
                                         <option value="administrator">Administrator</option>
                                     </select>
@@ -1150,6 +1171,138 @@
                     </div>
                 </section>
 
+                <!-- BILLING DAN PEMBAYARAN -->
+                <section id="billing" class="page">
+                    <div class="section-heading">
+                        <div>
+                            <h2>Billing &amp; Pembayaran</h2>
+                            <p>Buat tagihan untuk kunjungan selesai, catat pembayaran, dan cetak kuitansi.</p>
+                        </div>
+                    </div>
+                    <p id="billing-workspace-feedback" role="status" aria-live="polite"></p>
+                    <div class="panel">
+                        <div class="table-header"><h3>Kunjungan selesai belum ditagih</h3></div>
+                        <div class="table-wrapper">
+                            <table>
+                                <thead><tr><th>No. Kunjungan</th><th>Pasien</th><th>Poli</th><th>Tanggal</th><th>Penjamin</th><th>Aksi</th></tr></thead>
+                                <tbody id="tabel-billing-visits"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="panel" id="panel-buat-tagihan">
+                        <h3>Buat Tagihan</h3>
+                        <p>Tarif tersimpan sebagai snapshot pada tagihan. Tagihan hanya dapat dibuat setelah kunjungan selesai.</p>
+                        <form id="form-billing-invoice">
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label for="billing-visit-select">Kunjungan</label>
+                                    <select id="billing-visit-select" required><option value="">Pilih kunjungan selesai</option></select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="billing-tariff-select">Tarif</label>
+                                    <select id="billing-tariff-select"><option value="">Pilih tarif aktif</option></select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="billing-item-quantity">Jumlah</label>
+                                    <input id="billing-item-quantity" type="number" min="1" max="9999" step="1" value="1">
+                                </div>
+                            </div>
+                            <button type="button" class="btn-secondary" id="add-billing-item">Tambah Item</button>
+                            <div class="table-wrapper">
+                                <table>
+                                    <thead><tr><th>Item</th><th>Jumlah</th><th>Harga</th><th>Subtotal</th><th>Aksi</th></tr></thead>
+                                    <tbody id="tabel-billing-draft-items"></tbody>
+                                </table>
+                            </div>
+                            <p id="billing-draft-total">Total: Rp0</p>
+                            <button type="submit" class="btn-primary" id="submit-billing-invoice">Buat Tagihan</button>
+                        </form>
+                    </div>
+                    <div class="panel">
+                        <div class="table-header"><h3>Daftar Tagihan</h3></div>
+                        <div class="table-wrapper">
+                            <table>
+                                <thead><tr><th>No. Tagihan</th><th>Pasien</th><th>Kunjungan</th><th>Penjamin</th><th>Total</th><th>Dibayar</th><th>Sisa</th><th>Status</th><th>Item / Kuitansi</th><th>Aksi</th></tr></thead>
+                                <tbody id="tabel-billing-invoices"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="panel" id="panel-billing-payment" hidden>
+                        <h3>Catat Pembayaran</h3>
+                        <p id="billing-payment-invoice-label"></p>
+                        <form id="form-billing-payment">
+                            <div class="form-grid">
+                                <div class="form-group"><label for="billing-payment-amount">Jumlah dibayar</label><input id="billing-payment-amount" type="number" min="0.01" step="0.01" required></div>
+                                <div class="form-group"><label for="billing-payment-method">Metode</label><select id="billing-payment-method" required></select></div>
+                                <div class="form-group"><label for="billing-payment-reference">Referensi</label><input id="billing-payment-reference" maxlength="120" placeholder="Nomor transaksi atau pembayaran penjamin"></div>
+                                <div class="form-group"><label for="billing-payment-note">Catatan</label><input id="billing-payment-note" maxlength="300"></div>
+                            </div>
+                            <button type="submit" class="btn-primary" id="submit-billing-payment">Simpan Pembayaran</button>
+                            <button type="button" class="btn-secondary" id="cancel-billing-payment">Tutup</button>
+                        </form>
+                    </div>
+                </section>
+
+                <!-- LAPORAN KEUANGAN BILLING -->
+                <section id="laporan-keuangan" class="page">
+                    <div class="section-heading">
+                        <div><h2>Laporan Keuangan</h2><p>Rekap tagihan dan penerimaan pada periode yang dipilih.</p></div>
+                    </div>
+                    <div class="report-filters" id="billing-financial-controls">
+                        <div class="form-group"><label for="billing-report-start">Tanggal mulai</label><input type="date" id="billing-report-start"></div>
+                        <div class="form-group"><label for="billing-report-end">Tanggal akhir</label><input type="date" id="billing-report-end"></div>
+                        <button type="button" class="btn-primary" id="billing-report-apply">Terapkan</button>
+                        <button type="button" class="btn-secondary" id="billing-report-reset">Atur Ulang</button>
+                        <button type="button" class="btn-secondary" id="billing-report-export" disabled>Ekspor CSV</button>
+                    </div>
+                    <p id="billing-report-feedback" role="status" aria-live="polite"></p>
+                    <div class="report-metrics" id="billing-report-metrics"></div>
+                    <div class="management-dashboard-grid">
+                        <section class="panel"><h3>Tagihan berdasarkan penjamin</h3><div class="table-wrapper report-table-wrapper"><table class="report-table"><thead><tr><th>Penjamin</th><th>Jumlah</th><th>Ditagihkan</th><th>Dibayar</th></tr></thead><tbody id="billing-report-invoices-by-payer"></tbody></table></div></section>
+                        <section class="panel"><h3>Penerimaan berdasarkan metode</h3><div class="table-wrapper report-table-wrapper"><table class="report-table"><thead><tr><th>Metode</th><th>Transaksi</th><th>Total</th></tr></thead><tbody id="billing-report-collections-by-method"></tbody></table></div></section>
+                    </div>
+                </section>
+
+                <!-- TARIF LAYANAN -->
+                <section id="tarif" class="page">
+                    <div class="section-heading">
+                        <div><h2>Tarif Layanan</h2><p>Administrator mengatur daftar tarif yang tersedia untuk pembuatan tagihan.</p></div>
+                    </div>
+                    <div class="panel" id="panel-form-tarif">
+                        <form id="form-tarif">
+                            <div class="form-grid">
+                                <div class="form-group"><label for="tarif-kode">Kode tarif</label><input id="tarif-kode" maxlength="40" required></div>
+                                <div class="form-group"><label for="tarif-nama">Nama tarif</label><input id="tarif-nama" maxlength="160" required></div>
+                                <div class="form-group"><label for="tarif-kategori">Kategori</label><select id="tarif-kategori" required><option>Konsultasi</option><option>Tindakan</option><option>Obat</option><option>Administrasi</option><option>Lainnya</option></select></div>
+                                <div class="form-group"><label for="tarif-harga">Harga (Rp)</label><input id="tarif-harga" type="number" min="0" step="100" required></div>
+                                <label class="remember-option"><input id="tarif-aktif" type="checkbox" checked> Tarif aktif</label>
+                            </div>
+                            <button type="submit" class="btn-primary" id="submit-tarif">Tambah Tarif</button>
+                            <button type="button" class="btn-secondary" id="batal-edit-tarif" hidden>Batal Edit</button>
+                            <p id="tarif-feedback" role="status" aria-live="polite"></p>
+                        </form>
+                    </div>
+                    <div class="panel">
+                        <div class="table-header"><h3>Daftar Tarif</h3></div>
+                        <div class="table-wrapper"><table>
+                            <thead><tr><th>Kode</th><th>Nama</th><th>Kategori</th><th>Harga</th><th>Status</th><th id="aksi-heading-tarif">Aksi</th></tr></thead>
+                            <tbody id="tabel-tarif"></tbody>
+                        </table></div>
+                    </div>
+                </section>
+
+                <!-- RIWAYAT TAGIHAN PASIEN -->
+                <section id="tagihan" class="page">
+                    <div class="section-heading">
+                        <div><h2>Tagihan &amp; Pembayaran Saya</h2><p>Lihat rincian tagihan dan kuitansi pembayaran Anda.</p></div>
+                    </div>
+                    <p id="patient-billing-feedback" role="status" aria-live="polite"></p>
+                    <div class="panel"><div class="table-wrapper"><table>
+                        <thead><tr><th>No. Tagihan</th><th>No. Kunjungan</th><th>Tanggal</th><th>Rincian</th><th>Total</th><th>Dibayar</th><th>Sisa</th><th>Status</th><th>Kuitansi</th></tr></thead>
+                        <tbody id="tabel-patient-billing"></tbody>
+                    </table></div></div>
+                </section>
+
                 <!-- LAPORAN -->
                 <section id="laporan" class="page">
                     <div class="section-heading">
@@ -1244,6 +1397,17 @@
                         </section>
 
                         <div id="report-management-sections" hidden>
+                            <section class="report-section" aria-labelledby="report-financial-heading">
+                                <div class="report-section-heading">
+                                    <div><h4 id="report-financial-heading">Ringkasan keuangan</h4><p>Tagihan dihitung dari tanggal dibuat; penerimaan dari tanggal dibayar. Filter poli dan dokter diterapkan.</p></div>
+                                </div>
+                                <p id="report-financial-feedback" role="status" aria-live="polite"></p>
+                                <div class="report-metrics" id="report-financial-metrics"></div>
+                                <div class="management-dashboard-grid">
+                                    <section><h4>Tagihan berdasarkan penjamin</h4><div class="table-wrapper report-table-wrapper"><table class="report-table"><thead><tr><th>Penjamin</th><th>Jumlah</th><th>Ditagihkan</th><th>Dibayar</th></tr></thead><tbody id="report-invoices-by-payer"></tbody></table></div></section>
+                                    <section><h4>Pembayaran berdasarkan metode</h4><div class="table-wrapper report-table-wrapper"><table class="report-table"><thead><tr><th>Metode</th><th>Transaksi</th><th>Total</th></tr></thead><tbody id="report-collections-by-method"></tbody></table></div></section>
+                                </div>
+                            </section>
                             <section class="report-section" aria-labelledby="report-trends-heading">
                                 <div class="report-section-heading">
                                     <div>
@@ -1374,6 +1538,6 @@
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js?v=20261207-supabase"></script>
-    <script src="script.js?v=20261211-role-audit-v7"></script>
+    <script src="script.js?v=20261211-billing-v1"></script>
 </body>
 </html>

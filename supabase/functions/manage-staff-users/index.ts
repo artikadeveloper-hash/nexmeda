@@ -6,6 +6,7 @@ const staffRoles = new Set([
   "perawat",
   "dokter",
   "apoteker",
+  "billing",
   "kepala_klinik",
 ]);
 const allowedOrigins = new Set(

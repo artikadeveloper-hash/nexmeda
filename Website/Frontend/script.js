@@ -16,8 +16,22 @@ let akunDokter = [];
 let akunPengguna = [];
 let dashboardSummary = null;
 let managementReport = null;
+let managementFinancialReport = null;
+let managementFinancialReportError = "";
 let reportRequestPending = false;
 let medicineStockMovements = [];
+let billingTariffs = [];
+let billingTariffsError = "";
+let billingWorkspace = { tariffs: [], unbilled_visits: [], invoices: [] };
+let billingWorkspaceError = "";
+let billingFinancialReport = null;
+let billingFinancialReportError = "";
+let billingFinancialRequestPending = false;
+let sessionGeneration = 0;
+let patientBillingHistory = [];
+let patientBillingError = "";
+let billingDraftItems = [];
+let billingPaymentInvoiceId = null;
 const konfigurasiSupabase = window.NEXMEDA_SUPABASE_CONFIG;
 const rememberMe = document.getElementById("remember-me");
 if (rememberMe) {
@@ -54,7 +68,8 @@ const sedangEdit = {
     soap: null,
     resep: null,
     diagnosis: null,
-    obat: null
+    obat: null,
+    tarif: null
 };
 
 const pemetaanTabel = {
@@ -374,6 +389,35 @@ async function muatDataSupabase() {
     } else {
         akunDokter = [];
     }
+
+    billingTariffs = [];
+    billingTariffsError = "";
+    billingWorkspace = { tariffs: [], unbilled_visits: [], invoices: [] };
+    billingWorkspaceError = "";
+    patientBillingHistory = [];
+    patientBillingError = "";
+    if (sesiAktif.role === "administrator") {
+        try {
+            billingTariffs = cekHasilSupabase(await supabaseClient
+                .from("billing_tariffs").select("*").order("kategori").order("nama"));
+        } catch (error) {
+            billingTariffsError = error.message || "Daftar tarif gagal dimuat.";
+        }
+    }
+    if (sesiAktif.role === "billing") {
+        try {
+            billingWorkspace = cekHasilSupabase(await supabaseClient.rpc("billing_workspace"));
+        } catch (error) {
+            billingWorkspaceError = error.message || "Workspace billing gagal dimuat.";
+        }
+    }
+    if (sesiAktif.role === "pasien") {
+        try {
+            patientBillingHistory = cekHasilSupabase(await supabaseClient.rpc("patient_billing_history")) || [];
+        } catch (error) {
+            patientBillingError = error.message || "Riwayat tagihan gagal dimuat.";
+        }
+    }
 }
 
 function bacaDataLokal(kunci) {
@@ -465,6 +509,10 @@ const namaHalaman = {
     resep: "Resep Obat",
     diagnosis: "Diagnosis ICD-10",
     obat: "Manajemen Obat",
+    billing: "Billing & Pembayaran",
+    "laporan-keuangan": "Laporan Keuangan",
+    tarif: "Tarif Layanan",
+    tagihan: "Tagihan & Pembayaran Saya",
     laporan: "Laporan Pelayanan",
     satusehat: "Integrasi SATUSEHAT"
 };
@@ -472,7 +520,7 @@ const namaHalaman = {
 const konfigurasiPeran = Object.freeze({
     pasien: {
         label: "Pasien",
-        pages: ["dashboard", "pasien", "kunjungan", "pemeriksaan", "resep"],
+        pages: ["dashboard", "pasien", "kunjungan", "pemeriksaan", "resep", "tagihan"],
         permissions: ["records:self"],
         stats: ["pasien", "kunjungan", "pemeriksaan", "resep"],
         showRecentVisits: true,
@@ -481,8 +529,8 @@ const konfigurasiPeran = Object.freeze({
     },
     administrator: {
         label: "Administrator",
-        pages: ["dashboard", "akun-pengguna", "laporan", "satusehat"],
-        permissions: ["users:manage", "reports:summary", "integration:overview"],
+        pages: ["dashboard", "akun-pengguna", "tarif", "laporan", "satusehat"],
+        permissions: ["users:manage", "tariffs:manage", "reports:summary", "integration:overview"],
         stats: ["pasien", "kunjungan", "pemeriksaan", "resep"],
         showRecentVisits: false,
         dashboardTitle: "Dashboard Administrator",
@@ -528,6 +576,15 @@ const konfigurasiPeran = Object.freeze({
         dashboardTitle: "Dashboard Apotek",
         dashboardDescription: "Proses resep, catat penyerahan obat, dan pantau persediaan."
     },
+    billing: {
+        label: "Billing",
+        pages: ["dashboard", "billing", "laporan-keuangan"],
+        permissions: ["billing:manage", "reports:financial"],
+        stats: [],
+        showRecentVisits: false,
+        dashboardTitle: "Dashboard Billing",
+        dashboardDescription: "Buat tagihan untuk kunjungan selesai, catat penerimaan, dan terbitkan kuitansi."
+    },
     kepala_klinik: {
         label: "Kepala Klinik",
         pages: ["dashboard", "laporan"],
@@ -547,6 +604,7 @@ const izinKelola = {
     resep: "prescriptions:write",
     diagnosis: "diagnoses:write",
     obat: "medicines:manage",
+    tarif: "tariffs:manage",
     "status-antrean": "visits:status"
 };
 
@@ -671,6 +729,20 @@ async function mulaiSesi(user) {
         throw new Error("Akun pasien belum terhubung ke data pasien. Hubungi petugas klinik.");
     }
 
+    managementReport = null;
+    managementFinancialReport = null;
+    managementFinancialReportError = "";
+    billingFinancialReport = null;
+    billingFinancialReportError = "";
+    sessionGeneration += 1;
+    reportRequestPending = false;
+    billingFinancialRequestPending = false;
+    billingDraftItems = [];
+    billingPaymentInvoiceId = null;
+    document.querySelectorAll("#report-management-controls input, #report-management-controls select, #report-management-controls button, #billing-financial-controls input, #billing-financial-controls button")
+        .forEach(control => { control.disabled = false; });
+    document.getElementById("export-laporan-csv").disabled = true;
+
     sesiAktif = {
         id: user.id,
         email: profil.email,
@@ -726,6 +798,9 @@ async function keluarSesi() {
             return;
         }
     }
+    sessionGeneration += 1;
+    reportRequestPending = false;
+    billingFinancialRequestPending = false;
     sesiAktif = null;
     pasien = [];
     kunjungan = [];
@@ -1101,6 +1176,7 @@ function aturTampilanPeran() {
         !bolehKelola("resep") && !memilikiIzin("prescriptions:dispense");
     document.getElementById("aksi-heading-diagnosis").hidden = !bolehKelola("diagnosis");
     document.getElementById("aksi-heading-obat").hidden = !bolehKelola("obat");
+    document.getElementById("aksi-heading-tarif").hidden = !bolehKelola("tarif");
 
     document.getElementById("panel-form-pasien").hidden = !bolehKelola("pasien");
     document.getElementById("panel-form-kunjungan").hidden = !bolehKelola("kunjungan");
@@ -1110,6 +1186,7 @@ function aturTampilanPeran() {
     document.getElementById("panel-form-diagnosis").hidden = !bolehKelola("diagnosis");
     document.getElementById("panel-form-obat").hidden = !bolehKelola("obat");
     document.getElementById("panel-stok-obat").hidden = !bolehKelola("obat");
+    document.getElementById("panel-form-tarif").hidden = !bolehKelola("tarif");
     document.getElementById("panel-form-akun-pengguna").hidden = !memilikiIzin("users:manage");
     document.getElementById("panel-info-sistem").hidden = !memilikiIzin("workflow:overview");
     document.getElementById("panel-alur").hidden = !memilikiIzin("workflow:overview");
@@ -1155,6 +1232,9 @@ function bukaHalaman(halaman) {
     tampilkanSemuaData();
     if (halaman === "laporan" && memilikiIzin("reports:summary")) {
         void muatLaporanManajemen();
+    }
+    if (halaman === "laporan-keuangan" && memilikiIzin("reports:financial")) {
+        void muatLaporanKeuanganBilling();
     }
     if (halaman === "akun-pengguna") void muatAkunPengguna();
     tutupMenuMobile();
@@ -1237,6 +1317,13 @@ const konfigurasiEdit = {
         batal: "batal-edit-obat",
         labelTambah: "Tambah Obat",
         labelEdit: "Perbarui Data Obat"
+    },
+    tarif: {
+        form: "form-tarif",
+        tombol: "submit-tarif",
+        batal: "batal-edit-tarif",
+        labelTambah: "Tambah Tarif",
+        labelEdit: "Perbarui Tarif"
     }
 };
 
@@ -2473,6 +2560,397 @@ document.getElementById("form-stok-obat")?.addEventListener("submit", async func
 document.getElementById("cari-obat")?.addEventListener("input", tampilkanObat);
 
 // =====================================
+// TARIF, BILLING, DAN RIWAYAT TAGIHAN
+// =====================================
+
+function formatRupiah(nilai) {
+    return new Intl.NumberFormat("id-ID", {
+        style: "currency",
+        currency: "IDR",
+        maximumFractionDigits: 2
+    }).format(Number(nilai) || 0);
+}
+
+function tampilkanTarif() {
+    const tabel = document.getElementById("tabel-tarif");
+    if (!tabel) return;
+    if (billingTariffsError) {
+        tabel.innerHTML = `<tr><td colspan="6">Tarif belum dapat dimuat. Terapkan nexmeda-billing-migration.sql. ${escapeHTML(billingTariffsError)}</td></tr>`;
+        return;
+    }
+    if (!billingTariffs.length) {
+        tabel.innerHTML = `<tr><td colspan="6">Belum ada tarif. Tambahkan tarif untuk membuat tagihan.</td></tr>`;
+        return;
+    }
+    tabel.innerHTML = billingTariffs.map(tarif => `
+        <tr>
+            <td>${escapeHTML(tarif.kode)}</td>
+            <td>${escapeHTML(tarif.nama)}</td>
+            <td>${escapeHTML(tarif.kategori)}</td>
+            <td>${escapeHTML(formatRupiah(tarif.harga))}</td>
+            <td>${tarif.aktif ? "Aktif" : "Nonaktif"}</td>
+            ${kolomAksi(tarif.id, "tarif")}
+        </tr>
+    `).join("");
+}
+
+pasangAksiTabel("tabel-tarif", "tarif", function(id) {
+    const tarif = billingTariffs.find(item => Number(item.id) === id);
+    if (!tarif) return;
+    document.getElementById("tarif-kode").value = tarif.kode;
+    document.getElementById("tarif-nama").value = tarif.nama;
+    document.getElementById("tarif-kategori").value = tarif.kategori;
+    document.getElementById("tarif-harga").value = tarif.harga;
+    document.getElementById("tarif-aktif").checked = tarif.aktif;
+    mulaiEdit("tarif", id);
+    bukaHalaman("tarif");
+    document.getElementById("form-tarif").scrollIntoView({ behavior: "smooth" });
+});
+
+document.getElementById("form-tarif")?.addEventListener("submit", async function(event) {
+    event.preventDefault();
+    if (!bolehKelola("tarif")) return;
+    const payload = {
+        kode: document.getElementById("tarif-kode").value.trim().toUpperCase(),
+        nama: document.getElementById("tarif-nama").value.trim(),
+        kategori: document.getElementById("tarif-kategori").value,
+        harga: Number(document.getElementById("tarif-harga").value),
+        aktif: document.getElementById("tarif-aktif").checked,
+        updated_at: new Date().toISOString()
+    };
+    const sedangMemperbarui = sedangEdit.tarif !== null;
+    const feedback = document.getElementById("tarif-feedback");
+    try {
+        const hasil = sedangMemperbarui
+            ? await supabaseClient.from("billing_tariffs").update(payload).eq("id", sedangEdit.tarif).select().single()
+            : await supabaseClient.from("billing_tariffs").insert(payload).select().single();
+        cekHasilSupabase(hasil);
+        if (sedangMemperbarui) batalEdit("tarif");
+        else this.reset();
+        await muatDataSupabase();
+        tampilkanSemuaData();
+        feedback.textContent = sedangMemperbarui ? "Tarif berhasil diperbarui." : "Tarif berhasil ditambahkan.";
+    } catch (error) {
+        feedback.textContent = "Tarif gagal disimpan: " + (error.message || "Kesalahan tidak diketahui.");
+    }
+});
+
+function tampilkanDraftTagihan() {
+    const tabel = document.getElementById("tabel-billing-draft-items");
+    const total = document.getElementById("billing-draft-total");
+    if (!tabel || !total) return;
+    if (!billingDraftItems.length) {
+        tabel.innerHTML = '<tr><td colspan="5">Tambahkan item tarif untuk menghitung total.</td></tr>';
+    } else {
+        tabel.innerHTML = billingDraftItems.map((item, index) => `
+            <tr>
+                <td>${escapeHTML(item.nama)}<small>${escapeHTML(item.kategori)}</small></td>
+                <td>${Number(item.jumlah)}</td>
+                <td>${escapeHTML(formatRupiah(item.harga))}</td>
+                <td>${escapeHTML(formatRupiah(item.harga * item.jumlah))}</td>
+                <td><button type="button" class="btn-row" data-draft-remove="${index}">Hapus</button></td>
+            </tr>
+        `).join("");
+    }
+    total.textContent = "Total: " + formatRupiah(
+        billingDraftItems.reduce((jumlah, item) => jumlah + Number(item.harga) * Number(item.jumlah), 0)
+    );
+}
+
+function tampilkanBilling() {
+    const tabelVisits = document.getElementById("tabel-billing-visits");
+    if (!tabelVisits) return;
+    const feedback = document.getElementById("billing-workspace-feedback");
+    const pilihKunjungan = document.getElementById("billing-visit-select");
+    const pilihTarif = document.getElementById("billing-tariff-select");
+    const visits = billingWorkspace.unbilled_visits || [];
+    const tariffs = billingWorkspace.tariffs || [];
+    const selectedVisit = pilihKunjungan.value;
+    const selectedTariff = pilihTarif.value;
+
+    if (billingWorkspaceError) {
+        feedback.textContent = "Workspace gagal dimuat: " + billingWorkspaceError + ". Terapkan nexmeda-billing-migration.sql.";
+    } else {
+        feedback.textContent = "Pembayaran BPJS dicatat sebagai penerimaan penjamin; pembayaran umum memakai metode pembayaran pasien.";
+    }
+
+    tabelVisits.innerHTML = visits.length ? visits.map(item => `
+        <tr>
+            <td>${escapeHTML(item.no_kunjungan)}</td>
+            <td>${escapeHTML(item.nama_pasien)}<small>${escapeHTML(item.no_rm)}</small></td>
+            <td>${escapeHTML(item.nama_poli)}</td>
+            <td>${escapeHTML(item.tanggal)}</td>
+            <td>${escapeHTML(item.jenis_pembayaran)}</td>
+            <td><button type="button" class="btn-row" data-billing-action="create" data-visit-id="${Number(item.visit_id)}">Buat Tagihan</button></td>
+        </tr>
+    `).join("") : '<tr><td colspan="6">Tidak ada kunjungan selesai yang menunggu tagihan.</td></tr>';
+
+    pilihKunjungan.replaceChildren(new Option("Pilih kunjungan selesai", ""));
+    visits.forEach(item => pilihKunjungan.add(new Option(
+        `${item.no_kunjungan} · ${item.nama_pasien} · ${item.jenis_pembayaran}`,
+        String(item.visit_id)
+    )));
+    if ([...pilihKunjungan.options].some(option => option.value === selectedVisit)) {
+        pilihKunjungan.value = selectedVisit;
+    }
+
+    pilihTarif.replaceChildren(new Option("Pilih tarif aktif", ""));
+    tariffs.forEach(item => pilihTarif.add(new Option(
+        `${item.kode} · ${item.nama} · ${formatRupiah(item.harga)}`,
+        String(item.id)
+    )));
+    if ([...pilihTarif.options].some(option => option.value === selectedTariff)) {
+        pilihTarif.value = selectedTariff;
+    }
+
+    const tabelInvoices = document.getElementById("tabel-billing-invoices");
+    const invoices = billingWorkspace.invoices || [];
+    tabelInvoices.innerHTML = invoices.length ? invoices.map(invoice => {
+        const items = Array.isArray(invoice.items) ? invoice.items : [];
+        const payments = Array.isArray(invoice.payments) ? invoice.payments : [];
+        const rincian = `<details><summary>${items.length} item · ${payments.length} kuitansi</summary><ul>${items.map(item =>
+            `<li>${escapeHTML(item.nama)} × ${Number(item.jumlah)} — ${escapeHTML(formatRupiah(item.subtotal))}</li>`
+        ).join("")}</ul>${payments.map(payment => `
+            <p>${escapeHTML(payment.no_kuitansi || "Kuitansi")} · ${escapeHTML(formatRupiah(payment.jumlah))} · ${escapeHTML(payment.metode)}
+            <button type="button" class="btn-row" data-billing-action="receipt" data-invoice-id="${Number(invoice.invoice_id)}" data-payment-id="${Number(payment.id)}">Cetak</button></p>
+        `).join("")}</details>`;
+        return `<tr>
+            <td>${escapeHTML(invoice.no_tagihan)}</td>
+            <td>${escapeHTML(invoice.nama_pasien)}<small>${escapeHTML(invoice.no_rm)}</small></td>
+            <td>${escapeHTML(invoice.no_kunjungan)} · ${escapeHTML(invoice.tanggal)}</td>
+            <td>${escapeHTML(invoice.jenis_pembayaran)}</td>
+            <td>${escapeHTML(formatRupiah(invoice.total))}</td>
+            <td>${escapeHTML(formatRupiah(invoice.dibayar))}</td>
+            <td>${escapeHTML(formatRupiah(invoice.sisa))}</td>
+            <td>${escapeHTML(invoice.status)}${invoice.status === "Dibatalkan" && invoice.alasan_batal ? `<small>${escapeHTML(invoice.alasan_batal)}</small>` : ""}</td>
+            <td>${rincian}</td>
+            <td>${["Belum Dibayar", "Sebagian"].includes(invoice.status)
+                ? `<button type="button" class="btn-row" data-billing-action="pay" data-invoice-id="${Number(invoice.invoice_id)}">Bayar</button>`
+                : "-"}
+                ${invoice.status === "Belum Dibayar"
+                    ? `<button type="button" class="btn-row" data-billing-action="void" data-invoice-id="${Number(invoice.invoice_id)}">Batalkan</button>`
+                    : ""}</td>
+        </tr>`;
+    }).join("") : '<tr><td colspan="10">Belum ada tagihan.</td></tr>';
+    tampilkanDraftTagihan();
+}
+
+function mulaiPembayaran(invoiceId) {
+    const invoice = (billingWorkspace.invoices || []).find(item => Number(item.invoice_id) === Number(invoiceId));
+    if (!invoice) return;
+    billingPaymentInvoiceId = Number(invoice.invoice_id);
+    document.getElementById("billing-payment-invoice-label").textContent =
+        `${invoice.no_tagihan} · ${invoice.nama_pasien} · Sisa ${formatRupiah(invoice.sisa)}`;
+    document.getElementById("billing-payment-amount").value = Number(invoice.sisa);
+    document.getElementById("billing-payment-reference").value = "";
+    document.getElementById("billing-payment-note").value = "";
+    const method = document.getElementById("billing-payment-method");
+    method.replaceChildren(...(invoice.jenis_pembayaran === "BPJS"
+        ? [new Option("Pembayaran Penjamin", "Penjamin")]
+        : ["Tunai", "Transfer", "Kartu", "Lainnya"].map(item => new Option(item, item))));
+    document.getElementById("panel-billing-payment").hidden = false;
+    document.getElementById("panel-billing-payment").scrollIntoView({ behavior: "smooth" });
+}
+
+function cetakKuitansi(invoice, payment) {
+    if (!invoice || !payment) return;
+    const jendela = window.open("", "_blank", "width=640,height=760");
+    if (!jendela) {
+        alert("Izinkan pop-up untuk mencetak kuitansi.");
+        return;
+    }
+    const itemRows = (Array.isArray(invoice.items) ? invoice.items : []).map(item => `
+        <tr><td>${escapeHTML(item.nama)}</td><td>${Number(item.jumlah)}</td><td>${escapeHTML(formatRupiah(item.subtotal))}</td></tr>
+    `).join("");
+    jendela.document.write(`<!doctype html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <title>Kuitansi ${escapeHTML(payment.no_kuitansi || "")}</title>
+    <style>
+        body{font:16px Arial,sans-serif;color:#182536;max-width:680px;margin:40px auto;padding:24px}
+        h1{text-align:center}hr{border:0;border-top:1px solid #ccd4dc;margin:24px 0}
+        .row{display:flex;justify-content:space-between;gap:20px;padding:8px 0}
+        table{width:100%;border-collapse:collapse;margin:20px 0}
+        th,td{text-align:left;border-bottom:1px solid #ccd4dc;padding:8px}
+        th:last-child,td:last-child{text-align:right}.total{font-size:1.25rem;font-weight:bold}
+    </style>
+</head>
+<body>
+    <h1>Kuitansi Pembayaran</h1>
+    <p style="text-align:center">NEXMEDA</p>
+    <hr>
+    <div class="row"><span>No. Kuitansi</span><strong>${escapeHTML(payment.no_kuitansi || "-")}</strong></div>
+    <div class="row"><span>No. Tagihan</span><strong>${escapeHTML(invoice.no_tagihan || "-")}</strong></div>
+    <div class="row"><span>Pasien</span><strong>${escapeHTML(invoice.nama_pasien || (sesiAktif && sesiAktif.nama) || "-")}</strong></div>
+    <div class="row"><span>No. Kunjungan</span><strong>${escapeHTML(invoice.no_kunjungan || "-")}</strong></div>
+    <div class="row"><span>Tanggal</span><strong>${escapeHTML(payment.diterima_at ? new Date(payment.diterima_at).toLocaleString("id-ID") : "-")}</strong></div>
+    <div class="row"><span>Metode</span><strong>${escapeHTML(payment.metode || "-")}</strong></div>
+    ${itemRows ? `<table><thead><tr><th>Item</th><th>Jumlah</th><th>Subtotal</th></tr></thead><tbody>${itemRows}</tbody></table>` : ""}
+    <div class="row"><span>Total tagihan</span><strong>${escapeHTML(formatRupiah(invoice.total))}</strong></div>
+    <hr>
+    <div class="row total"><span>Diterima</span><strong>${escapeHTML(formatRupiah(payment.jumlah))}</strong></div>
+    <p>Terima kasih.</p>
+</body>
+</html>`);
+    jendela.document.close();
+    window.setTimeout(() => {
+        if (!jendela.closed) jendela.print();
+    }, 250);
+}
+
+document.getElementById("tabel-billing-visits")?.addEventListener("click", event => {
+    const button = event.target.closest("button[data-billing-action='create']");
+    if (!button || !memilikiIzin("billing:manage")) return;
+    document.getElementById("billing-visit-select").value = button.dataset.visitId;
+    billingDraftItems = [];
+    tampilkanDraftTagihan();
+    document.getElementById("form-billing-invoice").scrollIntoView({ behavior: "smooth" });
+});
+
+document.getElementById("add-billing-item")?.addEventListener("click", function() {
+    if (!memilikiIzin("billing:manage")) return;
+    const tariff = (billingWorkspace.tariffs || []).find(item => Number(item.id) === Number(document.getElementById("billing-tariff-select").value));
+    const quantity = Number(document.getElementById("billing-item-quantity").value);
+    if (!tariff || !Number.isInteger(quantity) || quantity < 1 || quantity > 9999) {
+        alert("Pilih tarif aktif dan jumlah bilangan bulat antara 1 dan 9999.");
+        return;
+    }
+    billingDraftItems.push({ tariff_id: Number(tariff.id), nama: tariff.nama, kategori: tariff.kategori, harga: Number(tariff.harga), jumlah: quantity });
+    document.getElementById("billing-item-quantity").value = "1";
+    tampilkanDraftTagihan();
+});
+
+document.getElementById("tabel-billing-draft-items")?.addEventListener("click", event => {
+    const button = event.target.closest("button[data-draft-remove]");
+    if (!button) return;
+    billingDraftItems.splice(Number(button.dataset.draftRemove), 1);
+    tampilkanDraftTagihan();
+});
+
+document.getElementById("form-billing-invoice")?.addEventListener("submit", async function(event) {
+    event.preventDefault();
+    if (!memilikiIzin("billing:manage")) return;
+    const visitId = Number(document.getElementById("billing-visit-select").value);
+    if (!visitId || !billingDraftItems.length) {
+        alert("Pilih kunjungan dan tambahkan minimal satu item tagihan.");
+        return;
+    }
+    const button = document.getElementById("submit-billing-invoice");
+    button.disabled = true;
+    try {
+        cekHasilSupabase(await supabaseClient.rpc("create_billing_invoice", {
+            p_visit_id: visitId,
+            p_items: billingDraftItems.map(item => ({ tariff_id: item.tariff_id, jumlah: item.jumlah }))
+        }));
+        billingDraftItems = [];
+        await muatDataSupabase();
+        tampilkanSemuaData();
+        alert("Tagihan berhasil dibuat.");
+    } catch (error) {
+        alert("Tagihan gagal dibuat: " + (error.message || "Kesalahan tidak diketahui."));
+    } finally {
+        button.disabled = false;
+    }
+});
+
+document.getElementById("tabel-billing-invoices")?.addEventListener("click", async event => {
+    const button = event.target.closest("button[data-billing-action]");
+    if (!button || !memilikiIzin("billing:manage")) return;
+    const invoice = (billingWorkspace.invoices || []).find(item => Number(item.invoice_id) === Number(button.dataset.invoiceId));
+    if (!invoice) return;
+    if (button.dataset.billingAction === "pay") {
+        mulaiPembayaran(invoice.invoice_id);
+        return;
+    }
+    if (button.dataset.billingAction === "receipt") {
+        const payment = (invoice.payments || []).find(item => Number(item.id) === Number(button.dataset.paymentId));
+        cetakKuitansi(invoice, payment);
+        return;
+    }
+    if (button.dataset.billingAction === "void") {
+        if (!window.confirm(`Batalkan tagihan ${invoice.no_tagihan}? Tagihan dengan pembayaran tidak dapat dibatalkan.`)) return;
+        const reason = window.prompt("Alasan pembatalan tagihan:");
+        if (!reason || !reason.trim()) return;
+        try {
+            cekHasilSupabase(await supabaseClient.rpc("void_billing_invoice", {
+                p_invoice_id: invoice.invoice_id,
+                p_alasan: reason.trim()
+            }));
+            await muatDataSupabase();
+            tampilkanSemuaData();
+        } catch (error) {
+            alert("Tagihan gagal dibatalkan: " + (error.message || "Kesalahan tidak diketahui."));
+        }
+    }
+});
+
+document.getElementById("form-billing-payment")?.addEventListener("submit", async function(event) {
+    event.preventDefault();
+    if (!memilikiIzin("billing:manage") || !billingPaymentInvoiceId) return;
+    const button = document.getElementById("submit-billing-payment");
+    button.disabled = true;
+    try {
+        cekHasilSupabase(await supabaseClient.rpc("record_billing_payment", {
+            p_invoice_id: billingPaymentInvoiceId,
+            p_jumlah: Number(document.getElementById("billing-payment-amount").value),
+            p_metode: document.getElementById("billing-payment-method").value,
+            p_referensi: document.getElementById("billing-payment-reference").value.trim() || null,
+            p_catatan: document.getElementById("billing-payment-note").value.trim() || null
+        }));
+        this.reset();
+        billingPaymentInvoiceId = null;
+        document.getElementById("panel-billing-payment").hidden = true;
+        await muatDataSupabase();
+        tampilkanSemuaData();
+        alert("Pembayaran tersimpan dan kuitansi berhasil diterbitkan.");
+    } catch (error) {
+        alert("Pembayaran gagal dicatat: " + (error.message || "Kesalahan tidak diketahui."));
+    } finally {
+        button.disabled = false;
+    }
+});
+
+document.getElementById("cancel-billing-payment")?.addEventListener("click", function() {
+    billingPaymentInvoiceId = null;
+    document.getElementById("panel-billing-payment").hidden = true;
+    document.getElementById("form-billing-payment").reset();
+});
+
+function tampilkanRiwayatTagihanPasien() {
+    const tabel = document.getElementById("tabel-patient-billing");
+    if (!tabel) return;
+    const feedback = document.getElementById("patient-billing-feedback");
+    if (patientBillingError) {
+        feedback.textContent = "Riwayat tagihan belum dapat dimuat: " + patientBillingError + ".";
+        tabel.innerHTML = '<tr><td colspan="9">Tagihan pasien belum tersedia.</td></tr>';
+        return;
+    }
+    feedback.textContent = "Tagihan dan kuitansi yang tercatat untuk akun Anda.";
+    tabel.innerHTML = patientBillingHistory.length ? patientBillingHistory.map(invoice => `
+        <tr>
+            <td>${escapeHTML(invoice.no_tagihan)}</td>
+            <td>${escapeHTML(invoice.no_kunjungan)}</td>
+            <td>${escapeHTML(invoice.tanggal)}</td>
+            <td><details><summary>${(invoice.items || []).length} item</summary><ul>${(invoice.items || []).map(item => `<li>${escapeHTML(item.nama)} × ${Number(item.jumlah)} — ${escapeHTML(formatRupiah(item.subtotal))}</li>`).join("")}</ul></details></td>
+            <td>${escapeHTML(formatRupiah(invoice.total))}</td>
+            <td>${escapeHTML(formatRupiah(invoice.dibayar))}</td>
+            <td>${escapeHTML(formatRupiah(invoice.sisa))}</td>
+            <td>${escapeHTML(invoice.status)}</td>
+            <td>${(invoice.payments || []).map(payment => `<div>${escapeHTML(payment.no_kuitansi)}<br>${escapeHTML(formatRupiah(payment.jumlah))}<br><button type="button" class="btn-row" data-patient-receipt="${escapeHTML(payment.no_kuitansi)}" data-invoice-index="${patientBillingHistory.indexOf(invoice)}" data-payment-id="${Number(payment.id)}">Cetak</button></div>`).join("") || "-"}</td>
+        </tr>
+    `).join("") : '<tr><td colspan="9">Belum ada tagihan.</td></tr>';
+}
+
+document.getElementById("tabel-patient-billing")?.addEventListener("click", event => {
+    const button = event.target.closest("button[data-patient-receipt]");
+    if (!button) return;
+    const invoice = patientBillingHistory[Number(button.dataset.invoiceIndex)];
+    const payment = (invoice && invoice.payments || []).find(item => Number(item.id) === Number(button.dataset.paymentId));
+    cetakKuitansi(invoice, payment);
+});
+
+// =====================================
 // DASHBOARD
 // =====================================
 
@@ -2576,6 +3054,7 @@ function tampilkanDashboard() {
                 <button type="button" class="btn-primary" data-go-page="kunjungan">Lihat Kunjungan</button>
                 <button type="button" class="btn-secondary" data-go-page="pemeriksaan">Lihat Pemeriksaan</button>
                 <button type="button" class="btn-secondary" data-go-page="resep">Lihat Resep</button>
+                <button type="button" class="btn-secondary" data-go-page="tagihan">Lihat Tagihan</button>
             </div>
         `;
     } else if (summaryRole) {
@@ -2615,6 +3094,9 @@ function tampilkanDashboard() {
                 ${memilikiIzin("users:manage")
                     ? '<button type="button" class="btn-secondary" data-go-page="akun-pengguna">Kelola Akun</button>'
                     : ""}
+                ${memilikiIzin("tariffs:manage")
+                    ? '<button type="button" class="btn-secondary" data-go-page="tarif">Atur Tarif</button>'
+                    : ""}
             </div>
         `;
     } else if (sesiAktif.role === "apoteker") {
@@ -2626,6 +3108,21 @@ function tampilkanDashboard() {
             <div class="dashboard-links">
                 <button type="button" class="btn-primary" data-go-page="resep">Proses Resep</button>
                 <button type="button" class="btn-secondary" data-go-page="obat">Kelola Stok</button>
+            </div>
+        `;
+    } else if (sesiAktif.role === "billing") {
+        const unpaidInvoices = (billingWorkspace.invoices || []).filter(item =>
+            ["Belum Dibayar", "Sebagian"].includes(item.status)
+        );
+        const outstanding = unpaidInvoices.reduce((total, item) => total + Number(item.sisa || 0), 0);
+        panel.innerHTML = `
+            <h3>Ringkasan Billing</h3>
+            ${billingWorkspaceError
+                ? `<p role="status">Billing belum dapat dimuat: ${escapeHTML(billingWorkspaceError)}. Terapkan nexmeda-billing-migration.sql.</p>`
+                : `<p>${(billingWorkspace.unbilled_visits || []).length} kunjungan selesai menunggu tagihan.</p>
+                   <p>${unpaidInvoices.length} tagihan belum lunas dengan sisa ${formatRupiah(outstanding)}.</p>`}
+            <div class="dashboard-links">
+                <button type="button" class="btn-primary" data-go-page="billing">Buka Billing</button>
             </div>
         `;
     } else if (sesiAktif.role === "dokter" || sesiAktif.role === "perawat") {
@@ -2716,6 +3213,7 @@ function isiOpsiFilterLaporan(id, items, labelAwal) {
 
 async function muatLaporanManajemen() {
     if (!memilikiIzin("reports:summary") || reportRequestPending) return;
+    const requestGeneration = sessionGeneration;
     siapkanFilterLaporan();
 
     const tombol = document.getElementById("apply-report-filter");
@@ -2723,6 +3221,7 @@ async function muatLaporanManajemen() {
     const filterControls = [...document.querySelectorAll("#report-management-controls input, #report-management-controls select, #report-management-controls button")];
     reportRequestPending = true;
     filterControls.forEach(control => { control.disabled = true; });
+    document.getElementById("export-laporan-csv").disabled = true;
     tombol.disabled = true;
     feedback.textContent = "Memuat laporan dari database...";
     try {
@@ -2735,15 +3234,40 @@ async function muatLaporanManajemen() {
         if (!Object.prototype.hasOwnProperty.call(hasil, "completion_rate")) {
             throw new Error("Skema laporan belum diperbarui. Terapkan nexmeda-clinic-management-report-migration.sql.");
         }
+        if (requestGeneration !== sessionGeneration) return;
         managementReport = hasil;
         isiOpsiFilterLaporan("report-poli", hasil.filters && hasil.filters.polis, "Semua poli");
         isiOpsiFilterLaporan("report-doctor", hasil.filters && hasil.filters.doctors, "Semua dokter");
         feedback.textContent = "Laporan berhasil diperbarui dari data Supabase.";
-        tampilkanLaporan();
     } catch (kesalahan) {
+        if (requestGeneration !== sessionGeneration) return;
         console.error("Laporan manajemen gagal dimuat:", kesalahan);
         managementReport = null;
         feedback.textContent = `Laporan gagal dimuat: ${kesalahan.message || "Kesalahan tidak diketahui."} Pastikan nexmeda-clinic-management-report-migration.sql sudah diterapkan setelah migrasi RBAC.`;
+    }
+
+    try {
+        const laporanKeuangan = cekHasilSupabase(await supabaseClient.rpc("billing_financial_report", {
+            p_start_date: document.getElementById("report-start-date").value || null,
+            p_end_date: document.getElementById("report-end-date").value || null,
+            p_poli_id: document.getElementById("report-poli").value || null,
+            p_doctor_id: document.getElementById("report-doctor").value || null
+        }));
+        if (!Object.prototype.hasOwnProperty.call(laporanKeuangan, "invoiced_amount")) {
+            throw new Error("Skema laporan keuangan belum tersedia.");
+        }
+        if (requestGeneration !== sessionGeneration) return;
+        managementFinancialReport = laporanKeuangan;
+        managementFinancialReportError = "";
+    } catch (kesalahan) {
+        if (requestGeneration !== sessionGeneration) return;
+        console.error("Laporan keuangan gagal dimuat:", kesalahan);
+        managementFinancialReport = null;
+        managementFinancialReportError = `${kesalahan.message || "Kesalahan tidak diketahui."} Terapkan nexmeda-billing-migration.sql setelah nexmeda-role-access-alignment-migration.sql.`;
+    }
+
+    if (requestGeneration !== sessionGeneration) return;
+    try {
         tampilkanLaporan();
     } finally {
         filterControls.forEach(control => { control.disabled = false; });
@@ -2751,12 +3275,148 @@ async function muatLaporanManajemen() {
     }
 }
 
+function siapkanFilterLaporanKeuanganBilling() {
+    const hariIni = new Date();
+    const awalBulan = new Date(hariIni.getFullYear(), hariIni.getMonth(), 1);
+    const awal = document.getElementById("billing-report-start");
+    const akhir = document.getElementById("billing-report-end");
+    if (!awal.value) awal.value = formatTanggalInput(awalBulan);
+    if (!akhir.value) akhir.value = formatTanggalInput(hariIni);
+}
+
+function tampilkanLaporanKeuanganBilling() {
+    if (!memilikiIzin("reports:financial")) return;
+    const report = billingFinancialReport;
+    const feedback = document.getElementById("billing-report-feedback");
+    const metrics = document.getElementById("billing-report-metrics");
+    const exportButton = document.getElementById("billing-report-export");
+    siapkanFilterLaporanKeuanganBilling();
+    feedback.textContent = billingFinancialReportError ||
+        (report ? "Laporan keuangan diperbarui dari data tagihan dan pembayaran." : "Terapkan filter untuk memuat laporan.");
+    exportButton.disabled = !report;
+
+    const indicators = report ? [
+        { label: "Jumlah tagihan", value: new Intl.NumberFormat("id-ID").format(Number(report.invoice_count) || 0) },
+        { label: "Nilai tagihan", value: formatRupiah(report.invoiced_amount) },
+        { label: "Sisa tagihan", value: formatRupiah(report.outstanding_amount) },
+        { label: "Penerimaan periode", value: formatRupiah(report.collected_amount) }
+    ] : [];
+    metrics.innerHTML = indicators.map(item => `
+        <div class="report-metric"><span>${escapeHTML(item.label)}</span><strong>${escapeHTML(item.value)}</strong></div>
+    `).join("");
+
+    const payers = report && Array.isArray(report.invoices_by_payer) ? report.invoices_by_payer : [];
+    document.getElementById("billing-report-invoices-by-payer").innerHTML = payers.length
+        ? payers.map(item => `
+            <tr><td>${escapeHTML(item.label)}</td><td>${new Intl.NumberFormat("id-ID").format(Number(item.jumlah) || 0)}</td>
+            <td>${escapeHTML(formatRupiah(item.ditagihkan))}</td><td>${escapeHTML(formatRupiah(item.terbayar))}</td></tr>
+        `).join("")
+        : `<tr><td colspan="4" class="report-empty">${billingFinancialReportError ? "Laporan belum tersedia." : "Belum ada tagihan pada periode ini."}</td></tr>`;
+
+    const methods = report && Array.isArray(report.collections_by_method) ? report.collections_by_method : [];
+    document.getElementById("billing-report-collections-by-method").innerHTML = methods.length
+        ? methods.map(item => `
+            <tr><td>${escapeHTML(item.label)}</td><td>${new Intl.NumberFormat("id-ID").format(Number(item.jumlah) || 0)}</td>
+            <td>${escapeHTML(formatRupiah(item.total))}</td></tr>
+        `).join("")
+        : `<tr><td colspan="3" class="report-empty">${billingFinancialReportError ? "Laporan belum tersedia." : "Belum ada penerimaan pada periode ini."}</td></tr>`;
+}
+
+async function muatLaporanKeuanganBilling() {
+    if (!memilikiIzin("reports:financial") || billingFinancialRequestPending) return;
+    const requestGeneration = sessionGeneration;
+    siapkanFilterLaporanKeuanganBilling();
+    const awal = document.getElementById("billing-report-start").value;
+    const akhir = document.getElementById("billing-report-end").value;
+    const feedback = document.getElementById("billing-report-feedback");
+    if (awal && akhir && awal > akhir) {
+        billingFinancialReport = null;
+        billingFinancialReportError = "Tanggal mulai tidak boleh melewati tanggal akhir.";
+        feedback.textContent = "Tanggal mulai tidak boleh melewati tanggal akhir.";
+        tampilkanLaporanKeuanganBilling();
+        return;
+    }
+
+    const controls = [...document.querySelectorAll("#billing-financial-controls input, #billing-financial-controls button")];
+    billingFinancialRequestPending = true;
+    controls.forEach(control => { control.disabled = true; });
+    feedback.textContent = "Memuat laporan keuangan...";
+    try {
+        const report = cekHasilSupabase(await supabaseClient.rpc("billing_financial_report", {
+            p_start_date: awal || null,
+            p_end_date: akhir || null,
+            p_poli_id: null,
+            p_doctor_id: null
+        }));
+        if (!Object.prototype.hasOwnProperty.call(report, "invoiced_amount")) {
+            throw new Error("Struktur laporan keuangan belum tersedia.");
+        }
+        if (requestGeneration !== sessionGeneration) return;
+        billingFinancialReport = report;
+        billingFinancialReportError = "";
+    } catch (error) {
+        if (requestGeneration !== sessionGeneration) return;
+        console.error("Laporan keuangan billing gagal dimuat:", error);
+        billingFinancialReport = null;
+        billingFinancialReportError = `${error.message || "Kesalahan tidak diketahui."} Pastikan nexmeda-billing-migration.sql sudah diterapkan.`;
+    } finally {
+        if (requestGeneration === sessionGeneration) {
+            billingFinancialRequestPending = false;
+            controls.forEach(control => { control.disabled = false; });
+            tampilkanLaporanKeuanganBilling();
+        }
+    }
+}
+
+document.getElementById("billing-report-apply")?.addEventListener("click", () => {
+    void muatLaporanKeuanganBilling();
+});
+
+document.getElementById("billing-report-reset")?.addEventListener("click", () => {
+    const hariIni = new Date();
+    document.getElementById("billing-report-start").value = formatTanggalInput(new Date(hariIni.getFullYear(), hariIni.getMonth(), 1));
+    document.getElementById("billing-report-end").value = formatTanggalInput(hariIni);
+    void muatLaporanKeuanganBilling();
+});
+
+document.getElementById("billing-report-export")?.addEventListener("click", () => {
+    if (!billingFinancialReport) return;
+    const report = billingFinancialReport;
+    const rows = [
+        ["Laporan Keuangan NEXMEDA"],
+        ["Periode", document.getElementById("billing-report-start").value, "sampai", document.getElementById("billing-report-end").value],
+        ["Jumlah tagihan", report.invoice_count],
+        ["Nilai tagihan", report.invoiced_amount],
+        ["Sisa tagihan", report.outstanding_amount],
+        ["Penerimaan periode", report.collected_amount],
+        [], ["Tagihan berdasarkan penjamin"], ["Penjamin", "Jumlah tagihan", "Ditagihkan", "Dibayar"]
+    ];
+    (Array.isArray(report.invoices_by_payer) ? report.invoices_by_payer : []).forEach(item => {
+        rows.push([item.label, item.jumlah, item.ditagihkan, item.terbayar]);
+    });
+    rows.push([], ["Penerimaan berdasarkan metode"], ["Metode", "Transaksi", "Total"]);
+    (Array.isArray(report.collections_by_method) ? report.collections_by_method : []).forEach(item => {
+        rows.push([item.label, item.jumlah, item.total]);
+    });
+    const csv = "\uFEFF" + rows.map(row => row.map(escapeCsvValue).join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `nexmeda-laporan-keuangan-${document.getElementById("billing-report-start").value}-sampai-${document.getElementById("billing-report-end").value}.csv`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
 document.getElementById("apply-report-filter").addEventListener("click", function () {
     const awal = document.getElementById("report-start-date").value;
     const akhir = document.getElementById("report-end-date").value;
     if (awal && akhir && awal > akhir) {
         document.getElementById("report-feedback").textContent =
             "Tanggal mulai tidak boleh melewati tanggal akhir.";
+        managementReport = null;
+        managementFinancialReport = null;
+        managementFinancialReportError = "Tanggal mulai tidak boleh melewati tanggal akhir.";
+        tampilkanLaporan();
         return;
     }
     void muatLaporanManajemen();
@@ -2814,6 +3474,28 @@ document.getElementById("export-laporan-csv").addEventListener("click", function
     tambahBagian("Sepuluh diagnosis terbanyak", report.top_diagnoses);
     tambahBagian("Obat yang telah diserahkan (unit)", report.medicines_dispensed);
     tambahBagian("Tren kunjungan per bulan", report.visits_by_month);
+
+    if (managementFinancialReport) {
+        const finance = managementFinancialReport;
+        rows.push(
+            [],
+            ["Ringkasan keuangan"],
+            ["Jumlah tagihan", finance.invoice_count],
+            ["Nilai tagihan", finance.invoiced_amount],
+            ["Sisa tagihan", finance.outstanding_amount],
+            ["Penerimaan pada periode", finance.collected_amount],
+            [],
+            ["Tagihan berdasarkan penjamin"],
+            ["Penjamin", "Jumlah tagihan", "Ditagihkan", "Dibayar"]
+        );
+        (Array.isArray(finance.invoices_by_payer) ? finance.invoices_by_payer : []).forEach(item => {
+            rows.push([item.label, item.jumlah, item.ditagihkan, item.terbayar]);
+        });
+        rows.push([], ["Pembayaran berdasarkan metode"], ["Metode", "Transaksi", "Total"]);
+        (Array.isArray(finance.collections_by_method) ? finance.collections_by_method : []).forEach(item => {
+            rows.push([item.label, item.jumlah, item.total]);
+        });
+    }
 
     const csv = "\uFEFF" + rows.map(row => row.map(escapeCsvValue).join(",")).join("\r\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
@@ -2930,6 +3612,37 @@ function tampilkanLaporan() {
         tampilkanBarisLaporan("report-payment-types", report && report.payment_types, "Belum ada data pembayaran.");
         tampilkanBarisLaporan("report-top-diagnoses", report && report.top_diagnoses, "Belum ada diagnosis pada periode ini.");
         tampilkanBarisLaporan("report-medicines-dispensed", report && report.medicines_dispensed, "Belum ada obat yang diserahkan pada periode ini.");
+
+        const financeFeedback = document.getElementById("report-financial-feedback");
+        const financeMetrics = document.getElementById("report-financial-metrics");
+        const financialReport = managementFinancialReport;
+        financeFeedback.textContent = managementFinancialReportError ||
+            (financialReport ? "Ringkasan keuangan diperbarui dari data tagihan dan pembayaran." : "Terapkan filter untuk memuat ringkasan keuangan.");
+        const financialIndicators = financialReport ? [
+            { label: "Jumlah tagihan", value: new Intl.NumberFormat("id-ID").format(Number(financialReport.invoice_count) || 0) },
+            { label: "Nilai tagihan", value: formatRupiah(financialReport.invoiced_amount) },
+            { label: "Sisa tagihan", value: formatRupiah(financialReport.outstanding_amount) },
+            { label: "Penerimaan periode", value: formatRupiah(financialReport.collected_amount) }
+        ] : [];
+        financeMetrics.innerHTML = financialIndicators.map(item => `
+            <div class="report-metric"><span>${escapeHTML(item.label)}</span><strong>${escapeHTML(item.value)}</strong></div>
+        `).join("");
+
+        const payerRows = document.getElementById("report-invoices-by-payer");
+        const payers = financialReport && Array.isArray(financialReport.invoices_by_payer)
+            ? financialReport.invoices_by_payer : [];
+        payerRows.innerHTML = payers.length ? payers.map(item => `
+            <tr><td>${escapeHTML(item.label)}</td><td>${new Intl.NumberFormat("id-ID").format(Number(item.jumlah) || 0)}</td>
+            <td>${escapeHTML(formatRupiah(item.ditagihkan))}</td><td>${escapeHTML(formatRupiah(item.terbayar))}</td></tr>
+        `).join("") : `<tr><td colspan="4" class="report-empty">${managementFinancialReportError ? "Laporan keuangan belum tersedia." : "Belum ada tagihan pada periode ini."}</td></tr>`;
+
+        const methodRows = document.getElementById("report-collections-by-method");
+        const methods = financialReport && Array.isArray(financialReport.collections_by_method)
+            ? financialReport.collections_by_method : [];
+        methodRows.innerHTML = methods.length ? methods.map(item => `
+            <tr><td>${escapeHTML(item.label)}</td><td>${new Intl.NumberFormat("id-ID").format(Number(item.jumlah) || 0)}</td>
+            <td>${escapeHTML(formatRupiah(item.total))}</td></tr>
+        `).join("") : `<tr><td colspan="3" class="report-empty">${managementFinancialReportError ? "Laporan keuangan belum tersedia." : "Belum ada penerimaan pada periode ini."}</td></tr>`;
     }
 }
 
@@ -2972,6 +3685,10 @@ function tampilkanSemuaData() {
     tampilkanObat();
     tampilkanMutasiStok();
     tampilkanTriage();
+    tampilkanTarif();
+    tampilkanBilling();
+    tampilkanRiwayatTagihanPasien();
+    tampilkanLaporanKeuanganBilling();
     tampilkanDashboard();
     tampilkanLaporan();
     tampilkanAkunPengguna();

@@ -8,7 +8,7 @@ where role = 'petugas';
 alter table public.profiles add constraint profiles_role_check
   check (role in (
     'administrator','petugas_pendaftaran','perawat','dokter',
-    'apoteker','kepala_klinik','pasien'
+    'apoteker','billing','kepala_klinik','pasien'
   ));
 alter table public.profiles
   add column if not exists aktif boolean not null default true;
@@ -66,7 +66,7 @@ begin
     raise exception 'Administrator tidak dapat mengubah role atau status akunnya sendiri.';
   end if;
   if p_role is not null and p_role not in (
-    'administrator','petugas_pendaftaran','perawat','dokter','apoteker','kepala_klinik'
+    'administrator','petugas_pendaftaran','perawat','dokter','apoteker','billing','kepala_klinik'
   ) then
     raise exception 'Role staf tidak valid.';
   end if;

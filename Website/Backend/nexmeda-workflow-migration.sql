@@ -8,7 +8,7 @@ where role = 'petugas';
 alter table public.profiles add constraint profiles_role_check
   check (role in (
     'administrator','petugas_pendaftaran','perawat','dokter',
-    'apoteker','kepala_klinik','pasien'
+    'apoteker','billing','kepala_klinik','pasien'
   ));
 
 alter table public.patients
