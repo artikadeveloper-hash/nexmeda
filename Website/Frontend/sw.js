@@ -1,4 +1,4 @@
-const CACHE_NAME = "nexmeda-v15";
+const CACHE_NAME = "nexmeda-v16";
 const FILES_TO_CACHE = [
     "./",
     "./index.html",
