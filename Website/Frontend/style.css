@@ -4,6 +4,9 @@
     --nexmeda-blue-deep: #102e50;
     --nexmeda-blue-mid: #174d79;
     --nexmeda-blue-bright: #287bad;
+    --nexmeda-blue-heading: #173b63;
+    --nexmeda-blue-soft: #eaf5ff;
+    --nexmeda-blue-soft-border: #dceefa;
     --nexmeda-action-blue: #236898;
     --nexmeda-action-blue-light: #347fb3;
     --nexmeda-action-blue-hover: #19577f;
@@ -1212,7 +1215,7 @@ body {
 
 .topbar h2 {
     font-size: 21px;
-    color: #173b63;
+    color: var(--nexmeda-blue-heading);
 }
 
 .topbar p {
@@ -1285,7 +1288,7 @@ body {
 
 .welcome h2 {
     margin-bottom: 7px;
-    color: #173b63;
+    color: var(--nexmeda-blue-heading);
     font-size: 24px;
 }
 
@@ -1300,7 +1303,7 @@ body {
 }
 
 .section-heading h2 {
-    color: #173b63;
+    color: var(--nexmeda-blue-heading);
     font-size: 23px;
 }
 
@@ -1350,7 +1353,7 @@ body {
 
 .management-dashboard-grid h4 {
     margin-bottom: 12px;
-    color: #173b63;
+    color: var(--nexmeda-blue-heading);
     font-size: 13px;
 }
 
@@ -1377,7 +1380,7 @@ body {
 
 .report-bar-label strong {
     flex-shrink: 0;
-    color: #173b63;
+    color: var(--nexmeda-blue-heading);
 }
 
 .report-bar-track {
@@ -1441,14 +1444,14 @@ body {
 
 .report-kicker {
     margin-bottom: 5px;
-    color: #4b7b9f;
+    color: var(--nexmeda-blue-mid);
     font-size: 10px;
     font-weight: 700;
     letter-spacing: 1.3px;
 }
 
 .report-identity h3 {
-    color: #173b63;
+    color: var(--nexmeda-blue-heading);
     font-size: 21px;
     margin-bottom: 5px;
 }
@@ -1496,7 +1499,7 @@ body {
 }
 
 .report-section-heading h4 {
-    color: #173b63;
+    color: var(--nexmeda-blue-heading);
     font-size: 15px;
     margin-bottom: 4px;
 }
@@ -1519,7 +1522,7 @@ body {
     padding: 17px;
     background: #f7f9fc;
     border: 1px solid #e4ebf2;
-    border-top: 3px solid #3b7eaa;
+    border-top: 3px solid var(--nexmeda-blue-bright);
     border-radius: 7px;
 }
 
@@ -1531,7 +1534,7 @@ body {
 
 .report-metric strong {
     margin: 9px 0 4px;
-    color: #173b63;
+    color: var(--nexmeda-blue-heading);
     font-size: 26px;
     line-height: 1;
 }
@@ -1622,7 +1625,7 @@ body {
 
 .stat-card h2 {
     font-size: 28px;
-    color: #173b63;
+    color: var(--nexmeda-blue-heading);
     margin: 10px 0 4px;
 }
 
@@ -1643,7 +1646,7 @@ body {
 }
 
 .panel h3 {
-    color: #173b63;
+    color: var(--nexmeda-blue-heading);
     font-size: 16px;
     margin-bottom: 12px;
 }
@@ -1763,8 +1766,8 @@ body {
 }
 
 .workflow div {
-    background: #eaf2fa;
-    color: #245783;
+    background: var(--nexmeda-blue-soft);
+    color: var(--nexmeda-blue-mid);
     padding: 14px;
     border-radius: 8px;
     font-size: 13px;
@@ -1812,8 +1815,8 @@ textarea {
 input:focus,
 select:focus,
 textarea:focus {
-    border-color: #347db5;
-    box-shadow: 0 0 0 2px rgba(52,125,181,0.1);
+    border-color: var(--nexmeda-blue-bright);
+    box-shadow: 0 0 0 2px rgba(40,123,173,0.12);
 }
 
 textarea {
@@ -1917,9 +1920,9 @@ td {
 }
 
 .btn-edit {
-    background: #eaf2fa;
-    border-color: #d3e2f0;
-    color: #245783;
+    background: var(--nexmeda-blue-soft);
+    border-color: var(--nexmeda-blue-soft-border);
+    color: var(--nexmeda-blue-mid);
 }
 
 tbody tr:hover {
@@ -1929,7 +1932,7 @@ tbody tr:hover {
 /* INFORMASI */
 .info-box {
     background: #edf5fc;
-    border-left: 4px solid #347db5;
+    border-left: 4px solid var(--nexmeda-blue-bright);
     padding: 18px;
     margin: 20px 0;
     border-radius: 5px;
@@ -2222,7 +2225,7 @@ tbody tr:hover {
     .menu-toggle span {
         width: 19px;
         height: 2px;
-        background: #173b63;
+        background: var(--nexmeda-blue-heading);
         border-radius: 2px;
     }
 
