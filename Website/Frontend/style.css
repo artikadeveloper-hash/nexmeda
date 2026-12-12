@@ -1940,6 +1940,36 @@ tbody tr:hover {
     line-height: 1.8;
 }
 
+.medicine-reference-note {
+    margin-top: 0;
+}
+
+.medicine-reference-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-top: 8px;
+}
+
+.medicine-reference-links a {
+    color: var(--nexmeda-action-blue);
+    font-weight: 700;
+}
+
+.medicine-reference-note small,
+.medicine-meta,
+.medicine-restriction {
+    display: block;
+    margin-top: 5px;
+    color: #61758a;
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.medicine-restriction {
+    color: #42586e;
+}
+
 .info-box ul {
     margin: 10px 0 0 20px;
 }

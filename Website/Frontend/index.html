@@ -12,7 +12,7 @@
     <link rel="manifest" href="manifest.json">
     <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="assets/icon.svg">
-    <link rel="stylesheet" href="style.css?v=20261212-dashboard-blue">
+    <link rel="stylesheet" href="style.css?v=20261212-medicine-catalog">
 </head>
 <body>
 
@@ -1106,6 +1106,17 @@
                             <p>Kelola persediaan, catat stok masuk dan keluar, serta pantau obat menipis atau kedaluwarsa.</p>
                         </div>
                     </div>
+                    <div class="info-box medicine-reference-note">
+                        Katalog awal memakai obat generik yang tercantum untuk FKTP pada Formularium Nasional Kemenkes.
+                        Data katalog tidak berisi dosis dan bukan rekomendasi terapi. Periksa restriksi resmi, formularium
+                        klinik, dan registrasi produk sebelum digunakan. Obat katalog dimulai dengan stok nol.
+                        <div class="medicine-reference-links">
+                            <a href="https://e-fornas.kemkes.go.id/guest/landing" target="_blank" rel="noopener noreferrer">e-Fornas Kemenkes</a>
+                            <a href="https://jdih.kemkes.go.id/" target="_blank" rel="noopener noreferrer">JDIH Kemenkes</a>
+                            <a href="https://cekbpom.pom.go.id/" target="_blank" rel="noopener noreferrer">Cek registrasi BPOM</a>
+                        </div>
+                        <small>Rujukan Fornas: KMK HK.01.07/MENKES/1199/2025, berlaku mulai 1 April 2026.</small>
+                    </div>
                     <div class="panel" id="panel-form-obat">
                         <h3>Tambah Obat</h3>
                         <p>Obat baru dimulai dengan stok nol. Catat stok awal pada formulir mutasi stok.</p>
@@ -1113,6 +1124,13 @@
                             <div class="form-grid">
                                 <div class="form-group"><label>Kode Obat</label><input type="text" id="kode-obat" required></div>
                                 <div class="form-group"><label>Nama Obat</label><input type="text" id="nama-medicine" required></div>
+                                <div class="form-group"><label>Bentuk Sediaan</label><input type="text" id="bentuk-sediaan-obat" placeholder="Contoh: tablet"></div>
+                                <div class="form-group"><label>Kekuatan</label><input type="text" id="kekuatan-obat" placeholder="Contoh: 500 mg"></div>
+                                <div class="form-group"><label>Kelas Terapi Fornas</label><input type="text" id="kelas-terapi-obat"></div>
+                                <div class="form-group"><label>Termasuk Fornas FKTP</label>
+                                    <select id="fornas-fktp-obat"><option value="false">Tidak / belum diverifikasi</option><option value="true">Ya</option></select>
+                                </div>
+                                <div class="form-group full"><label for="restriksi-fornas-obat">Restriksi Fornas (opsional)</label><textarea id="restriksi-fornas-obat" rows="2" maxlength="1000"></textarea></div>
                                 <div class="form-group"><label>Satuan</label><input type="text" id="satuan-obat" value="tablet" required></div>
                                 <div class="form-group"><label>Stok Minimum</label><input type="number" id="stok-minimum" min="0" value="10" required></div>
                                 <div class="form-group"><label>Tanggal Kedaluwarsa</label><input type="date" id="expired-obat"></div>
@@ -1152,10 +1170,10 @@
                         </form>
                     </div>
                     <div class="panel">
-                        <div class="table-header"><h3>Daftar Obat</h3><input type="text" id="cari-obat" placeholder="Cari kode atau nama obat..."></div>
+                        <div class="table-header"><h3>Daftar Obat</h3><input type="text" id="cari-obat" placeholder="Cari kode, nama, atau kelas terapi..."></div>
                         <div class="table-wrapper">
                             <table>
-                                <thead><tr><th>Kode</th><th>Nama</th><th>Satuan</th><th>Stok</th><th>Kedaluwarsa</th><th>Status</th><th id="aksi-heading-obat">Aksi</th></tr></thead>
+                                <thead><tr><th>Kode</th><th>Nama / Informasi Fornas</th><th>Satuan</th><th>Stok</th><th>Kedaluwarsa</th><th>Status</th><th id="aksi-heading-obat">Aksi</th></tr></thead>
                                 <tbody id="tabel-obat"></tbody>
                             </table>
                         </div>
@@ -1538,6 +1556,6 @@
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js?v=20261207-supabase"></script>
-    <script src="script.js?v=20261211-billing-v1"></script>
+    <script src="script.js?v=20261212-medicine-catalog"></script>
 </body>
 </html>

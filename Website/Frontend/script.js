@@ -1651,7 +1651,8 @@ function isiPilihanPasien() {
             ? '<option value="">Pilih obat dari master obat</option>'
             : '<option value="">Belum ada obat dengan stok tersedia</option>';
         obatTersedia.forEach(obat => {
-            pilihanObat.innerHTML += `<option value="${Number(obat.id)}">${escapeHTML(obat.nama_obat)} (${escapeHTML(obat.kode_obat)}; stok ${Number(obat.stok)} ${escapeHTML(obat.satuan)})</option>`;
+            const sediaan = [obat.bentuk_sediaan, obat.kekuatan].filter(Boolean).join(" ");
+            pilihanObat.innerHTML += `<option value="${Number(obat.id)}">${escapeHTML(obat.nama_obat)}${sediaan ? ` - ${escapeHTML(sediaan)}` : ""} (${escapeHTML(obat.kode_obat)}; stok ${Number(obat.stok)} ${escapeHTML(obat.satuan)})</option>`;
         });
         if (obatTersedia.some(obat => String(obat.id) === obatTerpilih)) {
             pilihanObat.value = obatTerpilih;
@@ -1665,7 +1666,8 @@ function isiPilihanPasien() {
             ? '<option value="">Pilih obat</option>'
             : '<option value="">Tambahkan data obat terlebih dahulu</option>';
         medicines.forEach(obat => {
-            pilihanMutasi.innerHTML += `<option value="${Number(obat.id)}">${escapeHTML(obat.nama_obat)} (${escapeHTML(obat.kode_obat)}; stok ${Number(obat.stok)} ${escapeHTML(obat.satuan)})</option>`;
+            const sediaan = [obat.bentuk_sediaan, obat.kekuatan].filter(Boolean).join(" ");
+            pilihanMutasi.innerHTML += `<option value="${Number(obat.id)}">${escapeHTML(obat.nama_obat)}${sediaan ? ` - ${escapeHTML(sediaan)}` : ""} (${escapeHTML(obat.kode_obat)}; stok ${Number(obat.stok)} ${escapeHTML(obat.satuan)})</option>`;
         });
         if (medicines.some(obat => String(obat.id) === obatTerpilih)) {
             pilihanMutasi.value = obatTerpilih;
@@ -2437,7 +2439,10 @@ function tampilkanObat() {
     const data = medicines.filter(item =>
         !kata ||
         String(item.kode_obat).toLowerCase().includes(kata) ||
-        String(item.nama_obat).toLowerCase().includes(kata)
+        String(item.nama_obat).toLowerCase().includes(kata) ||
+        String(item.bentuk_sediaan || "").toLowerCase().includes(kata) ||
+        String(item.kekuatan || "").toLowerCase().includes(kata) ||
+        String(item.kelas_terapi || "").toLowerCase().includes(kata)
     );
     tabel.innerHTML = data.length ? data.map(item => {
         const tanggalHariIni = formatTanggalInput(new Date());
@@ -2445,7 +2450,12 @@ function tampilkanObat() {
         const menipis = Number(item.stok) <= Number(item.stok_minimum);
         return `<tr>
             <td>${escapeHTML(item.kode_obat)}</td>
-            <td>${escapeHTML(item.nama_obat)}</td>
+            <td>
+                <strong>${escapeHTML(item.nama_obat)}</strong>
+                ${item.bentuk_sediaan || item.kekuatan ? `<small class="medicine-meta">${escapeHTML([item.bentuk_sediaan, item.kekuatan].filter(Boolean).join(" - "))}</small>` : ""}
+                ${item.kelas_terapi ? `<small class="medicine-meta">${escapeHTML(item.kelas_terapi)}${item.fornas_fkptp ? " - Fornas FKTP" : ""}</small>` : ""}
+                ${item.restriksi_fornas ? `<small class="medicine-restriction">${escapeHTML(item.restriksi_fornas)}</small>` : ""}
+            </td>
             <td>${escapeHTML(item.satuan)}</td>
             <td>${Number(item.stok)}</td>
             <td>${escapeHTML(item.tanggal_kedaluwarsa || "-")}</td>
@@ -2461,6 +2471,11 @@ pasangAksiTabel("tabel-obat", "obat", function(id) {
     bukaHalaman("obat");
     document.getElementById("kode-obat").value = data.kode_obat;
     document.getElementById("nama-medicine").value = data.nama_obat;
+    document.getElementById("bentuk-sediaan-obat").value = data.bentuk_sediaan || "";
+    document.getElementById("kekuatan-obat").value = data.kekuatan || "";
+    document.getElementById("kelas-terapi-obat").value = data.kelas_terapi || "";
+    document.getElementById("fornas-fktp-obat").value = String(Boolean(data.fornas_fkptp));
+    document.getElementById("restriksi-fornas-obat").value = data.restriksi_fornas || "";
     document.getElementById("satuan-obat").value = data.satuan;
     document.getElementById("stok-minimum").value = data.stok_minimum;
     document.getElementById("expired-obat").value = data.tanggal_kedaluwarsa || "";
@@ -2500,6 +2515,11 @@ document.getElementById("form-obat")?.addEventListener("submit", async function(
     const payload = {
         kode_obat: document.getElementById("kode-obat").value.trim().toUpperCase(),
         nama_obat: document.getElementById("nama-medicine").value.trim(),
+        bentuk_sediaan: document.getElementById("bentuk-sediaan-obat").value.trim() || null,
+        kekuatan: document.getElementById("kekuatan-obat").value.trim() || null,
+        kelas_terapi: document.getElementById("kelas-terapi-obat").value.trim() || null,
+        fornas_fkptp: document.getElementById("fornas-fktp-obat").value === "true",
+        restriksi_fornas: document.getElementById("restriksi-fornas-obat").value.trim() || null,
         satuan: document.getElementById("satuan-obat").value.trim(),
         stok_minimum: Number(document.getElementById("stok-minimum").value),
         tanggal_kedaluwarsa: document.getElementById("expired-obat").value || null
