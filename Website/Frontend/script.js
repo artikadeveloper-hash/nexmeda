@@ -27,6 +27,10 @@ let billingWorkspaceError = "";
 let billingFinancialReport = null;
 let billingFinancialReportError = "";
 let billingFinancialRequestPending = false;
+let konsultasiList = [];
+let konsultasiAktifId = null;
+let konsultasiMessages = [];
+let konsultasiStatusPercakapan = "";
 let sessionGeneration = 0;
 let patientBillingHistory = [];
 let patientBillingError = "";
@@ -501,6 +505,7 @@ const loginError = document.getElementById("login-error");
 
 const namaHalaman = {
     dashboard: "Dashboard",
+    konsultasi: "Konsultasi Pasien",
     pasien: "Data Pasien",
     pendaftaran: "Pendaftaran Pasien",
     "akun-pengguna": "Manajemen Pengguna",
@@ -520,8 +525,8 @@ const namaHalaman = {
 const konfigurasiPeran = Object.freeze({
     pasien: {
         label: "Pasien",
-        pages: ["dashboard", "pasien", "kunjungan", "pemeriksaan", "resep", "tagihan"],
-        permissions: ["records:self"],
+        pages: ["dashboard", "pasien", "kunjungan", "pemeriksaan", "resep", "konsultasi", "tagihan"],
+        permissions: ["records:self", "consultations:self"],
         stats: ["pasien", "kunjungan", "pemeriksaan", "resep"],
         showRecentVisits: true,
         dashboardTitle: nama => "Halo, " + nama,
@@ -529,8 +534,8 @@ const konfigurasiPeran = Object.freeze({
     },
     administrator: {
         label: "Administrator",
-        pages: ["dashboard", "akun-pengguna", "tarif", "laporan", "satusehat"],
-        permissions: ["users:manage", "tariffs:manage", "reports:summary", "integration:overview"],
+        pages: ["dashboard", "akun-pengguna", "tarif", "laporan", "satusehat", "konsultasi"],
+        permissions: ["users:manage", "tariffs:manage", "reports:summary", "integration:overview", "consultations:metadata"],
         stats: ["pasien", "kunjungan", "pemeriksaan", "resep"],
         showRecentVisits: false,
         dashboardTitle: "Dashboard Administrator",
@@ -547,8 +552,8 @@ const konfigurasiPeran = Object.freeze({
     },
     perawat: {
         label: "Perawat",
-        pages: ["dashboard", "pasien", "kunjungan", "pemeriksaan"],
-        permissions: ["patients:active-read", "visits:active-read", "visits:status", "triage:write", "workflow:overview"],
+        pages: ["dashboard", "pasien", "kunjungan", "pemeriksaan", "konsultasi"],
+        permissions: ["patients:active-read", "visits:active-read", "visits:status", "triage:write", "workflow:overview", "consultations:clinical"],
         stats: ["kunjungan", "pemeriksaan"],
         showRecentVisits: true,
         dashboardTitle: "Dashboard Perawat",
@@ -556,11 +561,11 @@ const konfigurasiPeran = Object.freeze({
     },
     dokter: {
         label: "Dokter",
-        pages: ["dashboard", "pasien", "kunjungan", "pemeriksaan", "diagnosis", "resep"],
+        pages: ["dashboard", "pasien", "kunjungan", "pemeriksaan", "diagnosis", "resep", "konsultasi"],
         permissions: [
             "patients:assigned-read", "visits:assigned-read", "visits:status",
             "examinations:write", "diagnoses:write", "prescriptions:write",
-            "medicines:read"
+            "medicines:read", "consultations:clinical"
         ],
         stats: ["pasien", "kunjungan", "pemeriksaan", "resep"],
         showRecentVisits: true,
@@ -812,6 +817,10 @@ async function keluarSesi() {
     auditLogs = [];
     triageRecords = [];
     akunDokter = [];
+    konsultasiList = [];
+    konsultasiAktifId = null;
+    konsultasiMessages = [];
+    konsultasiStatusPercakapan = "";
     Object.keys(snapshotData).forEach(kunci => { snapshotData[kunci] = []; });
     appContainer.hidden = true;
     loginScreen.hidden = false;
@@ -1188,6 +1197,9 @@ function aturTampilanPeran() {
     document.getElementById("panel-stok-obat").hidden = !bolehKelola("obat");
     document.getElementById("panel-form-tarif").hidden = !bolehKelola("tarif");
     document.getElementById("panel-form-akun-pengguna").hidden = !memilikiIzin("users:manage");
+    document.getElementById("konsultasi-panel-pasien").hidden = !memilikiIzin("consultations:self");
+    document.getElementById("konsultasi-panel-klinis").hidden = !memilikiIzin("consultations:clinical");
+    document.getElementById("konsultasi-panel-admin").hidden = !memilikiIzin("consultations:metadata");
     document.getElementById("panel-info-sistem").hidden = !memilikiIzin("workflow:overview");
     document.getElementById("panel-alur").hidden = !memilikiIzin("workflow:overview");
     document.getElementById("dashboard-table-panel").hidden = !roleConfig.showRecentVisits;
@@ -1237,6 +1249,7 @@ function bukaHalaman(halaman) {
         void muatLaporanKeuanganBilling();
     }
     if (halaman === "akun-pengguna") void muatAkunPengguna();
+    if (halaman === "konsultasi") void muatKonsultasi();
     tutupMenuMobile();
 }
 
@@ -1244,6 +1257,265 @@ document.getElementById("dashboard-role-panel").addEventListener("click", functi
     const tombol = event.target.closest("button[data-go-page]");
     if (tombol) {
         bukaHalaman(tombol.dataset.goPage);
+    }
+});
+
+function statusKonsultasi(pesan) {
+    document.getElementById("konsultasi-status").textContent = pesan;
+}
+
+function waktuKonsultasi(value) {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? "-" : date.toLocaleString("id-ID");
+}
+
+function tampilkanPesanKonsultasi(elementId, messages) {
+    const container = document.getElementById(elementId);
+    container.innerHTML = messages.length
+        ? messages.map(message => {
+            const label = message.senderType === "assistant"
+                ? "Asisten AI"
+                : message.senderType === "clinician" ? "Dokter/Perawat" : "Pasien";
+            return `<article class="consultation-message">
+                <div class="consultation-message-meta"><strong>${label}</strong><time>${escapeHTML(waktuKonsultasi(message.createdAt))}</time></div>
+                <p>${escapeHTML(message.body)}</p>
+            </article>`;
+        }).join("")
+        : `<p class="consultation-empty">Belum ada pesan di percakapan ini.</p>`;
+    container.scrollTop = container.scrollHeight;
+}
+
+function tampilkanDaftarKonsultasi() {
+    if (memilikiIzin("consultations:clinical")) {
+        const table = document.getElementById("tabel-antrean-konsultasi");
+        table.innerHTML = konsultasiList.length
+            ? konsultasiList.map(item => {
+                const assignedToMe = item.assignedToMe === true;
+                const action = assignedToMe
+                    ? `<button type="button" class="btn-secondary" data-consultation-action="open" data-conversation-id="${escapeHTML(item.id)}">Buka</button>`
+                    : `<button type="button" class="btn-primary" data-consultation-action="claim" data-conversation-id="${escapeHTML(item.id)}">Ambil</button>`;
+                return `<tr>
+                    <td>${escapeHTML(item.status === "needs_human" ? "Menunggu tenaga kesehatan" : "Ditangani Anda")}</td>
+                    <td>${escapeHTML(waktuKonsultasi(item.createdAt))}</td>
+                    <td>${escapeHTML(waktuKonsultasi(item.updatedAt))}</td>
+                    <td>${action}</td>
+                </tr>`;
+            }).join("")
+            : `<tr><td colspan="4">Belum ada konsultasi untuk ditindaklanjuti.</td></tr>`;
+        const assigned = konsultasiList.find(item =>
+            item.id === konsultasiAktifId && item.assignedToMe === true
+        ) || konsultasiList.find(item => item.assignedToMe === true);
+        konsultasiAktifId = assigned ? assigned.id : null;
+        document.getElementById("konsultasi-chat-klinis").hidden = !assigned;
+        if (assigned) {
+            document.getElementById("konsultasi-id-klinis").textContent =
+                "Referensi " + assigned.id.slice(0, 8);
+            tampilkanPesanKonsultasi("konsultasi-pesan-klinis", konsultasiMessages);
+        } else {
+            konsultasiMessages = [];
+            document.getElementById("konsultasi-pesan-klinis").replaceChildren();
+        }
+    } else if (memilikiIzin("consultations:metadata")) {
+        const table = document.getElementById("tabel-metadata-konsultasi");
+        table.innerHTML = konsultasiList.length
+            ? konsultasiList.map(item => `<tr>
+                <td>${escapeHTML(item.id.slice(0, 8))}</td>
+                <td>${escapeHTML(item.status)}</td>
+                <td>${escapeHTML(waktuKonsultasi(item.createdAt))}</td>
+                <td>${escapeHTML(waktuKonsultasi(item.updatedAt))}</td>
+            </tr>`).join("")
+            : `<tr><td colspan="4">Belum ada metadata konsultasi.</td></tr>`;
+    } else if (memilikiIzin("consultations:self")) {
+        const open = konsultasiList.find(item => item.status !== "closed");
+        konsultasiAktifId = open ? open.id : null;
+        document.getElementById("konsultasi-persiapan").hidden = !!open;
+        document.getElementById("konsultasi-chat-pasien").hidden = !open;
+        if (open) {
+            konsultasiStatusPercakapan = open.status;
+            const statusText = open.status === "ai_active"
+                ? "Asisten edukasi aktif. Minta tenaga kesehatan untuk mengalihkan percakapan ke dokter/perawat."
+                : open.status === "needs_human"
+                    ? "Permintaan Anda menunggu dokter/perawat. AI tidak lagi membalas."
+                    : "Percakapan sedang ditangani dokter/perawat.";
+            document.getElementById("konsultasi-status-percakapan").textContent = statusText;
+            document.getElementById("pesan-pasien").disabled = open.status === "closed";
+            document.querySelector("#form-pesan-pasien button[type='submit']").disabled = open.status === "closed";
+            document.querySelector("#form-pesan-pasien [data-consultation-action='escalate']").hidden =
+                open.status !== "ai_active";
+            tampilkanPesanKonsultasi("konsultasi-pesan-pasien", konsultasiMessages);
+        } else {
+            konsultasiMessages = [];
+            document.getElementById("konsultasi-pesan-pasien").replaceChildren();
+        }
+    }
+}
+
+async function muatKonsultasi() {
+    if (!sesiAktif || !halamanDiizinkan("konsultasi")) return;
+    const generation = sessionGeneration;
+    statusKonsultasi("Memuat konsultasi...");
+    try {
+        konsultasiList = cekHasilSupabase(await supabaseClient.rpc("consultation_list"));
+        if (generation !== sessionGeneration || !sesiAktif) return;
+        if (!Array.isArray(konsultasiList)) {
+            throw new Error("Format daftar konsultasi tidak valid.");
+        }
+        if (memilikiIzin("consultations:self")) {
+            const open = konsultasiList.find(item => item.status !== "closed");
+            konsultasiAktifId = open ? open.id : null;
+            konsultasiMessages = open
+                ? cekHasilSupabase(await supabaseClient.rpc("consultation_get_messages", {
+                    p_conversation_id: open.id
+                }))
+                : [];
+        } else if (memilikiIzin("consultations:clinical")) {
+            const assigned = konsultasiList.find(item =>
+                item.id === konsultasiAktifId && item.assignedToMe === true
+            ) || konsultasiList.find(item => item.assignedToMe === true);
+            konsultasiAktifId = assigned ? assigned.id : null;
+            konsultasiMessages = assigned
+                ? cekHasilSupabase(await supabaseClient.rpc("consultation_get_messages", {
+                    p_conversation_id: assigned.id
+                }))
+                : [];
+        }
+        if (generation !== sessionGeneration || !sesiAktif) return;
+        tampilkanDaftarKonsultasi();
+        statusKonsultasi("");
+    } catch (error) {
+        if (generation !== sessionGeneration || !sesiAktif) return;
+        console.error("Gagal memuat konsultasi:", error);
+        statusKonsultasi("Konsultasi gagal dimuat: " + (error.message || "Kesalahan tidak diketahui."));
+    }
+}
+
+document.getElementById("konsultasi-mulai").addEventListener("click", async function () {
+    const consent = document.getElementById("konsultasi-persetujuan");
+    if (!consent.checked) {
+        statusKonsultasi("Centang persetujuan sebelum memulai konsultasi.");
+        return;
+    }
+    this.disabled = true;
+    try {
+        cekHasilSupabase(await supabaseClient.rpc("consultation_start", {
+            p_consent: true
+        }));
+        consent.checked = false;
+        await muatKonsultasi();
+    } catch (error) {
+        console.error("Gagal memulai konsultasi:", error);
+        statusKonsultasi("Konsultasi gagal dimulai: " + (error.message || "Kesalahan tidak diketahui."));
+    } finally {
+        this.disabled = false;
+    }
+});
+
+document.getElementById("form-pesan-pasien").addEventListener("submit", async function (event) {
+    event.preventDefault();
+    if (!konsultasiAktifId) return;
+    const button = document.getElementById("kirim-pesan-pasien");
+    const input = document.getElementById("pesan-pasien");
+    const body = input.value.trim();
+    if (!body) return;
+    button.disabled = true;
+    let messageSaved = false;
+    let assistantUnavailable = false;
+    try {
+        const messageId = cekHasilSupabase(await supabaseClient.rpc("consultation_send_patient_message", {
+            p_conversation_id: konsultasiAktifId,
+            p_body: body
+        }));
+        messageSaved = true;
+        input.value = "";
+        if (konsultasiStatusPercakapan === "ai_active") {
+            try {
+                const result = await supabaseClient.functions.invoke("patient-assistant", {
+                    body: { conversationId: konsultasiAktifId, messageId }
+                });
+                assistantUnavailable = !!result.error;
+            } catch (error) {
+                assistantUnavailable = true;
+            }
+        }
+        await muatKonsultasi();
+        if (assistantUnavailable) {
+            statusKonsultasi("Pesan tersimpan, tetapi asisten AI privat tidak tersedia. Anda dapat meminta dokter/perawat menindaklanjuti.");
+        }
+    } catch (error) {
+        console.error("Gagal mengirim pesan konsultasi:", error);
+        statusKonsultasi(messageSaved
+            ? "Pesan tersimpan, tetapi balasan gagal dimuat. Muat ulang atau minta dokter/perawat menindaklanjuti."
+            : "Pesan gagal diproses: " + (error.message || "Kesalahan tidak diketahui."));
+    } finally {
+        button.disabled = false;
+    }
+});
+
+document.getElementById("form-pesan-klinis").addEventListener("submit", async function (event) {
+    event.preventDefault();
+    if (!konsultasiAktifId) return;
+    const button = document.getElementById("kirim-pesan-klinis");
+    const input = document.getElementById("pesan-klinis");
+    const body = input.value.trim();
+    if (!body) return;
+    button.disabled = true;
+    try {
+        cekHasilSupabase(await supabaseClient.rpc("consultation_send_clinician_message", {
+            p_conversation_id: konsultasiAktifId,
+            p_body: body
+        }));
+        input.value = "";
+        statusKonsultasi("Balasan tersimpan.");
+        await muatKonsultasi();
+    } catch (error) {
+        console.error("Gagal mengirim balasan klinis:", error);
+        statusKonsultasi("Balasan gagal disimpan: " + (error.message || "Kesalahan tidak diketahui."));
+    } finally {
+        button.disabled = false;
+    }
+});
+
+document.getElementById("konsultasi").addEventListener("click", async function (event) {
+    const button = event.target.closest("[data-consultation-action]");
+    if (!button || !sesiAktif) return;
+    const action = button.dataset.consultationAction;
+    const conversationId = button.dataset.conversationId || konsultasiAktifId;
+    if (action === "refresh") {
+        await muatKonsultasi();
+        return;
+    }
+    if (!conversationId) return;
+    button.disabled = true;
+    try {
+        if (action === "claim") {
+            cekHasilSupabase(await supabaseClient.rpc("consultation_claim", {
+                p_conversation_id: conversationId
+            }));
+            konsultasiAktifId = conversationId;
+        } else if (action === "open") {
+            konsultasiAktifId = conversationId;
+        } else if (action === "escalate") {
+            cekHasilSupabase(await supabaseClient.rpc("consultation_escalate", {
+                p_conversation_id: conversationId
+            }));
+            statusKonsultasi("Percakapan dialihkan ke antrean dokter/perawat. Asisten AI tidak akan membalas lagi.");
+        } else if (action === "close") {
+            if (!window.confirm("Tutup konsultasi ini?")) return;
+            cekHasilSupabase(await supabaseClient.rpc("consultation_close", {
+                p_conversation_id: conversationId
+            }));
+            konsultasiAktifId = null;
+            konsultasiMessages = [];
+            statusKonsultasi("Konsultasi ditutup.");
+        } else {
+            return;
+        }
+        await muatKonsultasi();
+    } catch (error) {
+        console.error("Gagal memproses aksi konsultasi:", error);
+        statusKonsultasi("Aksi konsultasi gagal: " + (error.message || "Kesalahan tidak diketahui."));
+    } finally {
+        button.disabled = false;
     }
 });
 

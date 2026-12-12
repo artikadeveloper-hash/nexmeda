@@ -2,3 +2,6 @@ project_id = "nexmeda"
 
 [functions.manage-staff-users]
 verify_jwt = true
+
+[functions.patient-assistant]
+verify_jwt = true

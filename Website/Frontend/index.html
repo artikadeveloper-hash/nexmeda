@@ -12,7 +12,7 @@
     <link rel="manifest" href="manifest.json">
     <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="assets/icon.svg">
-    <link rel="stylesheet" href="style.css?v=20261212-medicine-catalog">
+    <link rel="stylesheet" href="style.css?v=20261213-consultation">
 </head>
 <body>
 
@@ -302,6 +302,11 @@
                         </svg>
                     </span>
                     <span class="nav-label">Resep Obat</span>
+                </button>
+
+                <button class="nav-link" data-page="konsultasi">
+                    <span class="nav-icon" aria-hidden="true">AI</span>
+                    <span class="nav-label">Konsultasi</span>
                 </button>
 
                 <button class="nav-link" data-page="diagnosis">
@@ -1189,6 +1194,106 @@
                     </div>
                 </section>
 
+                <!-- KONSULTASI PASIEN -->
+                <section id="konsultasi" class="page">
+                    <div class="section-heading">
+                        <div>
+                            <h2>Konsultasi Pasien</h2>
+                            <p>Asisten edukasi umum dan tindak lanjut oleh dokter atau perawat.</p>
+                        </div>
+                    </div>
+                    <div class="info-box consultation-safety-note">
+                        Asisten AI hanya memberikan edukasi umum; bukan untuk diagnosis, dosis, resep, atau keadaan darurat.
+                        Untuk gejala berat atau keadaan darurat, segera hubungi IGD atau layanan darurat setempat.
+                    </div>
+                    <p id="konsultasi-status" class="consultation-status" role="status" aria-live="polite"></p>
+
+                    <div id="konsultasi-panel-pasien" hidden>
+                        <div class="panel" id="konsultasi-persiapan">
+                            <h3>Mulai konsultasi edukasi</h3>
+                            <p>
+                                Pesan yang Anda kirim akan diproses oleh model AI privat yang dikelola klinik.
+                                Sistem tidak otomatis melampirkan data dari rekam medis, tetapi isi pesan dapat memuat
+                                informasi kesehatan. Hindari menulis nama, NIK, alamat, atau nomor telepon.
+                                Percakapan disimpan agar dokter/perawat dapat menindaklanjuti jika Anda meminta bantuan manusia.
+                            </p>
+                            <label class="consultation-consent">
+                                <input id="konsultasi-persetujuan" type="checkbox">
+                                <span>Saya memahami informasi di atas dan setuju memulai konsultasi.</span>
+                            </label>
+                            <button type="button" class="btn-primary" id="konsultasi-mulai">Mulai Konsultasi</button>
+                        </div>
+                        <div class="panel" id="konsultasi-chat-pasien" hidden>
+                            <div class="consultation-chat-heading">
+                                <div>
+                                    <h3>Percakapan Anda</h3>
+                                    <p id="konsultasi-status-percakapan"></p>
+                                </div>
+                                <button type="button" class="btn-secondary" data-consultation-action="refresh">Muat Ulang</button>
+                            </div>
+                            <div id="konsultasi-pesan-pasien" class="consultation-messages" aria-live="polite"></div>
+                            <form id="form-pesan-pasien" class="consultation-composer">
+                                <label for="pesan-pasien">Pesan (maksimal 4000 karakter)</label>
+                                <textarea id="pesan-pasien" maxlength="4000" rows="3" required></textarea>
+                                <div class="consultation-actions">
+                                    <button type="submit" class="btn-primary" id="kirim-pesan-pasien">Kirim Pesan</button>
+                                    <button type="button" class="btn-secondary" data-consultation-action="escalate">Minta Dokter/Perawat</button>
+                                    <button type="button" class="btn-secondary" data-consultation-action="close">Tutup Konsultasi</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+
+                    <div id="konsultasi-panel-klinis" hidden>
+                        <div class="panel">
+                            <div class="consultation-chat-heading">
+                                <div>
+                                    <h3>Antrean konsultasi</h3>
+                                    <p>Isi pesan hanya tersedia setelah Anda mengambil percakapan.</p>
+                                </div>
+                                <button type="button" class="btn-secondary" data-consultation-action="refresh">Muat Ulang</button>
+                            </div>
+                            <div class="table-wrapper">
+                                <table>
+                                    <thead><tr><th>Status</th><th>Dibuat</th><th>Diperbarui</th><th>Aksi</th></tr></thead>
+                                    <tbody id="tabel-antrean-konsultasi"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <div class="panel" id="konsultasi-chat-klinis" hidden>
+                            <div class="consultation-chat-heading">
+                                <div>
+                                    <h3>Percakapan yang ditugaskan kepada Anda</h3>
+                                    <p id="konsultasi-id-klinis"></p>
+                                </div>
+                                <button type="button" class="btn-secondary" data-consultation-action="refresh">Muat Ulang</button>
+                            </div>
+                            <div id="konsultasi-pesan-klinis" class="consultation-messages" aria-live="polite"></div>
+                            <form id="form-pesan-klinis" class="consultation-composer">
+                                <label for="pesan-klinis">Balasan klinis (maksimal 4000 karakter)</label>
+                                <textarea id="pesan-klinis" maxlength="4000" rows="3" required></textarea>
+                                <div class="consultation-actions">
+                                    <button type="submit" class="btn-primary" id="kirim-pesan-klinis">Kirim Balasan</button>
+                                    <button type="button" class="btn-secondary" data-consultation-action="close">Tutup Konsultasi</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+
+                    <div id="konsultasi-panel-admin" hidden>
+                        <div class="panel">
+                            <h3>Metadata konsultasi</h3>
+                            <p>Administrator hanya dapat melihat status dan waktu. Isi pesan dan identitas pasien tidak ditampilkan.</p>
+                            <div class="table-wrapper">
+                                <table>
+                                    <thead><tr><th>Referensi</th><th>Status</th><th>Dibuat</th><th>Diperbarui</th></tr></thead>
+                                    <tbody id="tabel-metadata-konsultasi"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
                 <!-- BILLING DAN PEMBAYARAN -->
                 <section id="billing" class="page">
                     <div class="section-heading">
@@ -1556,6 +1661,6 @@
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js?v=20261207-supabase"></script>
-    <script src="script.js?v=20261212-medicine-catalog"></script>
+    <script src="script.js?v=20261213-consultation"></script>
 </body>
 </html>
