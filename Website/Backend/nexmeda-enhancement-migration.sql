@@ -272,4 +272,103 @@ insert into public.system_settings(kunci,nilai) values
   ('nama_klinik','NEXMEDA Klinik'), ('alamat_klinik',''), ('telepon_klinik','')
 on conflict (kunci) do nothing;
 
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  patient_id_value bigint;
+  patient_data jsonb;
+  patient_name text;
+  patient_nik text;
+  patient_birth_date date;
+  patient_record_number text;
+  patient_birth_date_text text;
+  patient_address text;
+begin
+  patient_data := coalesce(new.raw_user_meta_data -> 'patient', '{}'::jsonb);
+  patient_name := coalesce(nullif(trim(new.raw_user_meta_data ->> 'nama'), ''), new.email);
+
+  if new.raw_user_meta_data ->> 'signup_type' = 'patient' then
+    patient_nik := nullif(trim(patient_data ->> 'nik'), '');
+    patient_birth_date_text := nullif(trim(patient_data ->> 'tanggal_lahir'), '');
+    patient_record_number := nullif(upper(trim(patient_data ->> 'no_rm')), '');
+    patient_address := nullif(trim(patient_data ->> 'alamat'), '');
+
+    if patient_nik is null or patient_nik !~ '^[0-9]{16}$' then
+      raise exception 'NIK harus terdiri dari 16 digit angka.';
+    end if;
+    if patient_birth_date_text is null then
+      raise exception 'Tanggal lahir wajib diisi.';
+    end if;
+    begin
+      patient_birth_date := patient_birth_date_text::date;
+    exception
+      when invalid_datetime_format or datetime_field_overflow then
+        raise exception 'Tanggal lahir tidak valid.';
+    end;
+    if patient_birth_date > current_date then
+      raise exception 'Tanggal lahir tidak boleh di masa depan.';
+    end if;
+    if patient_data ->> 'jenis_kelamin' is null
+       or patient_data ->> 'jenis_kelamin' not in ('Laki-laki', 'Perempuan') then
+      raise exception 'Jenis kelamin wajib dipilih.';
+    end if;
+    if patient_address is null then
+      raise exception 'Alamat wajib diisi.';
+    end if;
+
+    if patient_record_number is not null then
+      select p.id, p.nama into patient_id_value, patient_name
+      from public.patients p
+      where upper(trim(p.no_rm)) = patient_record_number
+        and p.nik = patient_nik
+        and p.tanggal_lahir = patient_birth_date;
+
+      if patient_id_value is null then
+        raise exception 'Data No. RM, NIK, dan tanggal lahir tidak cocok.';
+      end if;
+
+      if exists (
+        select 1 from public.profiles p
+        where p.patient_id = patient_id_value
+      ) then
+        raise exception 'Akun untuk data pasien tersebut sudah ada.';
+      end if;
+    else
+      if exists (
+        select 1 from public.patients p
+        where p.nik = patient_nik
+      ) then
+        raise exception 'NIK sudah terdaftar. Masukkan No. RM untuk menghubungkan data.';
+      end if;
+
+      insert into public.patients (
+        no_rm, nama, nik, tanggal_lahir, jenis_kelamin, alamat
+      ) values (
+        'RM' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 8)),
+        patient_name,
+        patient_nik,
+        patient_birth_date,
+        patient_data ->> 'jenis_kelamin',
+        patient_address
+      ) returning id into patient_id_value;
+    end if;
+  end if;
+
+  insert into public.profiles (id, email, nama, role, patient_id)
+  values (new.id, new.email, patient_name, 'pasien', patient_id_value);
+
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+after insert on auth.users
+for each row execute procedure public.handle_new_user();
+revoke execute on function public.handle_new_user() from public, anon, authenticated;
+
 commit;

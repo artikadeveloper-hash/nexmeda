@@ -239,6 +239,11 @@ function emailBelumDikonfirmasi(kesalahan) {
     return kesalahan?.code === "email_not_confirmed" || pesan.includes("email not confirmed");
 }
 
+function gagalKirimEmailKonfirmasi(kesalahan) {
+    const pesan = String(kesalahan && kesalahan.message ? kesalahan.message : "").toLowerCase();
+    return pesan.includes("error sending confirmation email") || pesan.includes("failed to send email");
+}
+
 function pesanKesalahanAuth(kesalahan) {
     const pesan = String(kesalahan && kesalahan.message ? kesalahan.message : "");
     const pesanKecil = pesan.toLowerCase();
@@ -261,8 +266,8 @@ function pesanKesalahanAuth(kesalahan) {
     ) {
         return "Pengiriman email konfirmasi terlalu sering. Tunggu sekitar 60 detik, lalu coba daftar lagi.";
     }
-    if (pesanKecil.includes("error sending confirmation email")) {
-        return "Supabase gagal mengirim email konfirmasi. Periksa Authentication > Logs di Supabase. Jika email akun sudah tercatat, jangan daftar ulang; periksa pengaturan SMTP atau kirim ulang konfirmasi dari Supabase.";
+    if (gagalKirimEmailKonfirmasi(kesalahan)) {
+        return "Supabase gagal mengirim email konfirmasi. Akun mungkin sudah tersimpan, jadi jangan daftar ulang. Periksa konfigurasi SMTP dan log Authentication di Supabase; setelah SMTP diperbaiki, kirim ulang tautan konfirmasi.";
     }
     if (pesanKecil.includes("database error saving new user")) {
         return "Database Supabase gagal menyimpan akun pasien. Jika pasien sudah didaftarkan petugas, isi No. RM yang cocok dengan NIK dan tanggal lahir. Jika pasien baru atau data sudah sesuai, minta administrator memeriksa Logs > Postgres Logs di Supabase untuk trigger pendaftaran.";
@@ -993,7 +998,11 @@ if (supabaseClient) {
 document.getElementById("patient-signup-form").addEventListener("submit", async function (event) {
     event.preventDefault();
     const error = document.getElementById("signup-error");
+    const signupStatus = document.getElementById("signup-status");
+    const resendButton = document.getElementById("signup-resend-confirmation");
     error.hidden = true;
+    signupStatus.hidden = true;
+    resendButton.hidden = true;
 
     const nama = document.getElementById("signup-nama").value.trim();
     const nik = document.getElementById("signup-nik").value.trim();
@@ -1054,6 +1063,7 @@ document.getElementById("patient-signup-form").addEventListener("submit", async 
             await mulaiSesi(hasil.user);
         } else {
             this.reset();
+            document.getElementById("login-email").value = email;
             tampilkanFormAuth("login");
             document.getElementById("login-status").textContent =
                 "Pendaftaran berhasil. Konfirmasi email melalui tautan yang dikirim (periksa Spam), lalu masuk. Jika belum menerima tautan, kirim ulang dari halaman login.";
@@ -1062,8 +1072,42 @@ document.getElementById("patient-signup-form").addEventListener("submit", async 
     } catch (kesalahan) {
         error.textContent = pesanKesalahanAuth(kesalahan);
         error.hidden = false;
+        resendButton.hidden = !gagalKirimEmailKonfirmasi(kesalahan);
     } finally {
         aturLoadingTombol(tombolDaftar, false);
+    }
+});
+
+document.getElementById("signup-resend-confirmation").addEventListener("click", async function () {
+    const email = document.getElementById("signup-email").value.trim().toLowerCase();
+    const error = document.getElementById("signup-error");
+    const signupStatus = document.getElementById("signup-status");
+    error.hidden = true;
+    signupStatus.hidden = true;
+
+    if (!document.getElementById("signup-email").checkValidity()) {
+        error.textContent = "Masukkan alamat email yang valid untuk mengirim ulang konfirmasi.";
+        error.hidden = false;
+        document.getElementById("signup-email").focus();
+        return;
+    }
+    if (!supabaseClient) {
+        error.textContent = "Konfigurasi Supabase atau library Supabase belum tersedia.";
+        error.hidden = false;
+        return;
+    }
+
+    aturLoadingTombol(this, true, "Mengirim tautan...");
+    try {
+        cekHasilSupabase(await supabaseClient.auth.resend({ type: "signup", email }));
+        signupStatus.textContent = "Jika akun ini belum dikonfirmasi, tautan telah dikirim. Periksa Inbox dan Spam.";
+        signupStatus.hidden = false;
+        this.hidden = true;
+    } catch (kesalahan) {
+        error.textContent = pesanKesalahanAuth(kesalahan);
+        error.hidden = false;
+    } finally {
+        aturLoadingTombol(this, false);
     }
 });
 
