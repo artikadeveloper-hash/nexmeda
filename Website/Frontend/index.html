@@ -135,7 +135,8 @@
                         </div>
                         <div class="form-group">
                             <label for="signup-no-rm">No. RM (jika sudah didaftarkan petugas)</label>
-                            <input id="signup-no-rm" type="text" placeholder="Opsional">
+                            <input id="signup-no-rm" type="text" aria-describedby="signup-no-rm-help" placeholder="Opsional">
+                            <small id="signup-no-rm-help">Isi No. RM jika data pasien sudah dibuat petugas; NIK dan tanggal lahir harus cocok. Kosongkan jika pasien baru.</small>
                         </div>
                         <div class="form-group">
                             <label for="signup-tanggal-lahir">Tanggal lahir</label>
@@ -1661,6 +1662,6 @@
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js?v=20261207-supabase"></script>
-    <script src="script.js?v=20261213-consultation"></script>
+    <script src="script.js?v=20261214-patient-signup"></script>
 </body>
 </html>

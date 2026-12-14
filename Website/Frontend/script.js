@@ -256,6 +256,9 @@ function pesanKesalahanAuth(kesalahan) {
     if (pesanKecil.includes("error sending confirmation email")) {
         return "Supabase gagal mengirim email konfirmasi. Periksa Authentication > Logs di Supabase. Jika email akun sudah tercatat, jangan daftar ulang; periksa pengaturan SMTP atau kirim ulang konfirmasi dari Supabase.";
     }
+    if (pesanKecil.includes("database error saving new user")) {
+        return "Database Supabase gagal menyimpan akun pasien. Jika pasien sudah didaftarkan petugas, isi No. RM yang cocok dengan NIK dan tanggal lahir. Jika pasien baru atau data sudah sesuai, minta administrator memeriksa Logs > Postgres Logs di Supabase untuk trigger pendaftaran.";
+    }
     if (
         kesalahan.code === "invalid_credentials" ||
         pesanKecil.includes("invalid login credentials")
@@ -967,6 +970,11 @@ document.getElementById("patient-signup-form").addEventListener("submit", async 
     }
     if (!/^\d{16}$/.test(nik)) {
         error.textContent = "NIK harus terdiri dari 16 digit angka.";
+        error.hidden = false;
+        return;
+    }
+    if (!nama || !alamat) {
+        error.textContent = "Nama lengkap dan alamat wajib diisi.";
         error.hidden = false;
         return;
     }
