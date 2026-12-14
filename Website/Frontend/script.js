@@ -234,6 +234,11 @@ function cekHasilSupabase(hasil) {
     return hasil.data;
 }
 
+function emailBelumDikonfirmasi(kesalahan) {
+    const pesan = String(kesalahan && kesalahan.message ? kesalahan.message : "").toLowerCase();
+    return kesalahan?.code === "email_not_confirmed" || pesan.includes("email not confirmed");
+}
+
 function pesanKesalahanAuth(kesalahan) {
     const pesan = String(kesalahan && kesalahan.message ? kesalahan.message : "");
     const pesanKecil = pesan.toLowerCase();
@@ -244,6 +249,9 @@ function pesanKesalahanAuth(kesalahan) {
         pesanKecil.includes("network request")
     ) {
         return "Tidak dapat terhubung ke server autentikasi Supabase. Periksa koneksi internet, proteksi jaringan/antivirus, dan konfigurasi Supabase URL/key.";
+    }
+    if (emailBelumDikonfirmasi(kesalahan)) {
+        return "Email belum dikonfirmasi. Buka tautan konfirmasi yang dikirim ke email Anda (periksa folder Spam), atau kirim ulang tautannya di sini.";
     }
     if (
         kesalahan.status === 429 ||
@@ -698,6 +706,7 @@ document.getElementById("login-form").addEventListener("submit", async function 
     event.preventDefault();
     loginError.hidden = true;
     document.getElementById("login-status").hidden = true;
+    document.getElementById("resend-confirmation").hidden = true;
 
     if (!supabaseClient) {
         tampilkanLoginError("Konfigurasi Supabase atau library Supabase belum tersedia.");
@@ -716,8 +725,41 @@ document.getElementById("login-form").addEventListener("submit", async function 
         await mulaiSesi(hasil.user);
     } catch (kesalahan) {
         tampilkanLoginError(pesanKesalahanAuth(kesalahan));
+        document.getElementById("resend-confirmation").hidden = !emailBelumDikonfirmasi(kesalahan);
     } finally {
         aturLoadingTombol(tombolMasuk, false);
+    }
+});
+
+document.getElementById("login-email").addEventListener("input", function () {
+    document.getElementById("resend-confirmation").hidden = true;
+});
+
+document.getElementById("resend-confirmation").addEventListener("click", async function () {
+    const email = loginEmail.value.trim().toLowerCase();
+    const loginStatus = document.getElementById("login-status");
+    loginError.hidden = true;
+    loginStatus.hidden = true;
+    if (!loginEmail.checkValidity()) {
+        tampilkanLoginError("Masukkan alamat email yang valid untuk mengirim ulang konfirmasi.");
+        loginEmail.focus();
+        return;
+    }
+    if (!supabaseClient) {
+        tampilkanLoginError("Konfigurasi Supabase atau library Supabase belum tersedia.");
+        return;
+    }
+
+    aturLoadingTombol(this, true, "Mengirim tautan...");
+    try {
+        cekHasilSupabase(await supabaseClient.auth.resend({ type: "signup", email }));
+        loginStatus.textContent = "Jika akun ini belum dikonfirmasi, tautan konfirmasi telah dikirim. Periksa Inbox dan Spam.";
+        loginStatus.hidden = false;
+        this.hidden = true;
+    } catch (kesalahan) {
+        tampilkanLoginError(pesanKesalahanAuth(kesalahan));
+    } finally {
+        aturLoadingTombol(this, false);
     }
 });
 
@@ -1014,7 +1056,7 @@ document.getElementById("patient-signup-form").addEventListener("submit", async 
             this.reset();
             tampilkanFormAuth("login");
             document.getElementById("login-status").textContent =
-                "Pendaftaran berhasil. Konfirmasi email Anda, lalu masuk dengan akun tersebut.";
+                "Pendaftaran berhasil. Konfirmasi email melalui tautan yang dikirim (periksa Spam), lalu masuk. Jika belum menerima tautan, kirim ulang dari halaman login.";
             document.getElementById("login-status").hidden = false;
         }
     } catch (kesalahan) {

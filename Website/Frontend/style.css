@@ -380,6 +380,15 @@ body {
     line-height: 1.5;
 }
 
+.resend-confirmation {
+    display: block;
+    margin: 8px auto 0;
+}
+
+.resend-confirmation[hidden] {
+    display: none;
+}
+
 .first-staff-setup {
     margin-top: 0;
 }
