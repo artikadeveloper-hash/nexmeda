@@ -1073,7 +1073,10 @@ body {
     .login-screen *,
     .login-screen *::before,
     .login-screen *::after,
-    #app-container.dashboard-enter {
+    #app-container.dashboard-enter,
+    .page.active.page-enter,
+    .page.active.page-enter > *,
+    .page.active.page-enter .stat-card {
         animation-duration: .01ms !important;
         animation-iteration-count: 1 !important;
         scroll-behavior: auto !important;
@@ -1287,6 +1290,36 @@ body {
 
 .page.active {
     display: block;
+}
+
+.page.active.page-enter {
+    animation: role-page-enter 380ms cubic-bezier(.2,.8,.2,1) both;
+}
+
+.page.active.page-enter > * {
+    animation: role-content-enter 440ms cubic-bezier(.2,.8,.2,1) both;
+}
+
+.page.active.page-enter > *:nth-child(2) { animation-delay: 45ms; }
+.page.active.page-enter > *:nth-child(3) { animation-delay: 90ms; }
+.page.active.page-enter > *:nth-child(4) { animation-delay: 135ms; }
+
+#dashboard.page.active.page-enter .stat-card {
+    animation: role-content-enter 460ms cubic-bezier(.2,.8,.2,1) both;
+}
+
+#dashboard.page.active.page-enter .stat-card:nth-child(2) { animation-delay: 55ms; }
+#dashboard.page.active.page-enter .stat-card:nth-child(3) { animation-delay: 110ms; }
+#dashboard.page.active.page-enter .stat-card:nth-child(4) { animation-delay: 165ms; }
+
+@keyframes role-page-enter {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes role-content-enter {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
 }
 
 .welcome {

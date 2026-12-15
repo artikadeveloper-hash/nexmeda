@@ -1,3 +1,5 @@
+begin;
+
 create table if not exists public.consultation_conversations (
   id uuid primary key default gen_random_uuid(),
   patient_user_id uuid not null references auth.users(id) on delete cascade,
@@ -430,3 +432,6 @@ grant execute on function public.consultation_claim(uuid) to authenticated;
 grant execute on function public.consultation_send_clinician_message(uuid, text) to authenticated;
 grant execute on function public.consultation_close(uuid) to authenticated;
 grant execute on function public.consultation_save_ai_reply(uuid, bigint, text) to service_role;
+
+notify pgrst, 'reload schema';
+commit;

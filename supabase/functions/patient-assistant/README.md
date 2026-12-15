@@ -1,6 +1,6 @@
 # Patient assistant deployment
 
-1. Apply `Website/Backend/nexmeda-patient-consultation-migration.sql` to the Supabase project.
+1. Apply `Website/Backend/nexmeda-rbac-hardening-migration.sql` after the workflow migration, then apply `Website/Backend/nexmeda-patient-consultation-migration.sql` to the Supabase project. The latter creates the consultation RPCs and refreshes the PostgREST schema cache.
 2. Deploy the Edge Function with `supabase functions deploy patient-assistant`.
 3. In the Supabase Edge Function secrets, configure:
    - `PRIVATE_AI_ENDPOINT`: the clinic-managed HTTPS endpoint.

@@ -1330,10 +1330,16 @@ function bukaHalaman(halaman) {
         return;
     }
     menuButtons.forEach(item => item.classList.remove("active"));
-    pages.forEach(page => page.classList.remove("active"));
+    pages.forEach(page => page.classList.remove("active", "page-enter"));
 
     document.querySelector(`.nav-link[data-page="${halaman}"]`).classList.add("active");
-    document.getElementById(halaman).classList.add("active");
+    const activePage = document.getElementById(halaman);
+    activePage.classList.add("active");
+    window.requestAnimationFrame(() => {
+        if (activePage.classList.contains("active")) {
+            activePage.classList.add("page-enter");
+        }
+    });
     document.getElementById("page-title").textContent = namaHalaman[halaman];
     tampilkanSemuaData();
     if (halaman === "laporan" && memilikiIzin("reports:summary")) {
