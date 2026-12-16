@@ -208,6 +208,7 @@ const pemetaanTabel = {
             nama_obat: item.namaObat,
             dosis: item.dosis,
             jumlah: item.jumlah,
+            catatan_dokter: item.catatanDokter || null,
             aturan_pakai: item.aturanPakai || null,
             status: item.statusResep || "Menunggu",
             obat_id: item.obatId || null
@@ -220,6 +221,7 @@ const pemetaanTabel = {
             namaObat: item.nama_obat,
             dosis: item.dosis,
             jumlah: Number(item.jumlah),
+            catatanDokter: item.catatan_dokter || "",
             aturanPakai: item.aturan_pakai || "",
             statusResep: item.status || "Menunggu",
             obatId: item.obat_id
@@ -1817,6 +1819,7 @@ pasangAksiTabel("tabel-resep", "resep", function (id) {
     document.getElementById("nama-obat").value = data.obatId ? String(data.obatId) : "";
     document.getElementById("dosis").value = data.dosis;
     document.getElementById("jumlah-obat").value = data.jumlah;
+    document.getElementById("catatan-dokter-resep").value = data.catatanDokter || "";
     document.getElementById("form-resep").scrollIntoView({ behavior: "smooth" });
 });
 
@@ -2585,7 +2588,8 @@ document.getElementById("form-resep").addEventListener("submit", async function(
         namaObat: dataObat.nama_obat,
         obatId: Number(dataObat.id),
         dosis: document.getElementById("dosis").value.trim(),
-        jumlah: Number(document.getElementById("jumlah-obat").value)
+        jumlah: Number(document.getElementById("jumlah-obat").value),
+        catatanDokter: document.getElementById("catatan-dokter-resep").value.trim()
     };
 
     const sedangMemperbarui = sedangEdit.resep !== null;
@@ -2642,7 +2646,7 @@ function tampilkanResep() {
     if (dataTampil.length === 0) {
         tabel.innerHTML = `
             <tr>
-                <td colspan="${bolehKelola("resep") || memilikiIzin("prescriptions:dispense") ? 6 : 5}">Belum ada resep obat yang tercatat.</td>
+                <td colspan="${bolehKelola("resep") || memilikiIzin("prescriptions:dispense") ? 7 : 6}">Belum ada resep obat yang tercatat.</td>
             </tr>
         `;
         return;
@@ -2671,6 +2675,7 @@ function tampilkanResep() {
                 <td>${escapeHTML(r.namaObat)}</td>
                 <td>${escapeHTML(r.dosis)}</td>
                 <td>${r.jumlah}</td>
+                <td>${escapeHTML(r.catatanDokter || "-")}</td>
                 <td>${escapeHTML(r.statusResep || "Menunggu")}</td>
                 ${kolomTindakan}
             </tr>
