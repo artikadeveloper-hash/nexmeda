@@ -6,6 +6,13 @@ alter table public.medicines
   add column if not exists restriksi_fornas text,
   add column if not exists fornas_version text;
 
+grant insert (
+  bentuk_sediaan, kekuatan, kelas_terapi, fornas_fkptp, restriksi_fornas
+) on public.medicines to authenticated;
+grant update (
+  bentuk_sediaan, kekuatan, kelas_terapi, fornas_fkptp, restriksi_fornas
+) on public.medicines to authenticated;
+
 insert into public.medicines (
   kode_obat,
   nama_obat,
