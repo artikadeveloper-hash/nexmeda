@@ -3055,6 +3055,7 @@ function tampilkanBilling() {
     const feedback = document.getElementById("billing-workspace-feedback");
     const pilihKunjungan = document.getElementById("billing-visit-select");
     const pilihTarif = document.getElementById("billing-tariff-select");
+    const tambahItem = document.getElementById("add-billing-item");
     const visits = billingWorkspace.unbilled_visits || [];
     const tariffs = billingWorkspace.tariffs || [];
     const selectedVisit = pilihKunjungan.value;
@@ -3062,6 +3063,8 @@ function tampilkanBilling() {
 
     if (billingWorkspaceError) {
         feedback.textContent = "Workspace gagal dimuat: " + billingWorkspaceError + ". Terapkan nexmeda-billing-migration.sql.";
+    } else if (!tariffs.length) {
+        feedback.textContent = "Belum ada tarif aktif. Login sebagai administrator, buka halaman Tarif Layanan, lalu tambahkan atau aktifkan tarif.";
     } else {
         feedback.textContent = "Pembayaran BPJS dicatat sebagai penerimaan penjamin; pembayaran umum memakai metode pembayaran pasien.";
     }
@@ -3086,7 +3089,9 @@ function tampilkanBilling() {
         pilihKunjungan.value = selectedVisit;
     }
 
-    pilihTarif.replaceChildren(new Option("Pilih tarif aktif", ""));
+    pilihTarif.replaceChildren(new Option(tariffs.length ? "Pilih tarif aktif" : "Belum ada tarif aktif", ""));
+    pilihTarif.disabled = !tariffs.length;
+    if (tambahItem) tambahItem.disabled = !tariffs.length;
     tariffs.forEach(item => pilihTarif.add(new Option(
         `${item.kode} · ${item.nama} · ${formatRupiah(item.harga)}`,
         String(item.id)
