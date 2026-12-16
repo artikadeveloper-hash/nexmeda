@@ -819,6 +819,18 @@ body {
     padding-left: 52px;
 }
 
+.login-screen::before {
+    position: absolute;
+    z-index: -1;
+    inset: -16px;
+    background:
+        linear-gradient(135deg, rgba(234, 244, 253, .34), rgba(244, 249, 253, .46)),
+        url("assets/hospital-login-bg.png") center / cover no-repeat;
+    content: "";
+    filter: blur(8px) brightness(1.08);
+    transform: scale(1.03);
+}
+
 .auth-heading-icon {
     position: absolute;
     top: 1px;

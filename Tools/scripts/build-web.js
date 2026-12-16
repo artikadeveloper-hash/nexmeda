@@ -20,7 +20,7 @@ for (const file of webFiles) {
     fs.copyFileSync(path.join(frontendDirectory, file), path.join(webDirectory, file));
 }
 
-for (const file of ["icon.svg", "logo-nexmeda.png"]) {
+for (const file of ["icon.svg", "logo-nexmeda.png", "hospital-login-bg.png"]) {
     fs.copyFileSync(
         path.join(frontendDirectory, "assets", file),
         path.join(webDirectory, "assets", file)
